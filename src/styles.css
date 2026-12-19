@@ -645,6 +645,27 @@ html[data-night="1"] .mode-pill.hw { background: #1d3328; color: #b7dcc6; }
 .ops-bottom { border-top: 1px solid var(--line); padding: 6px 8px; }
 .ops-fold { border: 0; background: transparent; color: var(--muted); font-weight: 700; }
 .ops-drawer { display: none; }
+.home { background: var(--bg); color: var(--ink); }
+.home-nav { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; }
+.home-nav nav { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-nav a, .home-brand { color: var(--ink); text-decoration: none; font-weight: 700; }
+.home-hero, .home-section { max-width: 980px; margin: 0 auto; padding: 36px 20px; }
+.home-hero h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.25; letter-spacing: -0.03em; }
+.home-hero p, .home-section p, .home-section li { color: var(--muted); line-height: 1.6; }
+.home-cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.home-section h2 { font-size: 24px; margin-bottom: 10px; }
+.home-steps { display: grid; gap: 10px; padding: 0; }
+.home-steps li { list-style: none; border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 4px; }
+.home-section figure { margin: 16px 0; }
+.home-section img { width: 100%; height: auto; border: 1px solid var(--line); background: var(--card); }
+.home-section figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.home-section table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.home-section th, .home-section td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px; }
+.home-faq { display: grid; gap: 12px; }
+.home-faq dt { font-weight: 800; }
+.home-faq dd { margin: 4px 0 0; color: var(--muted); }
+.home-foot { display: grid; gap: 6px; padding: 24px 20px 40px; border-top: 1px solid var(--line); color: var(--muted); }
+.home a:focus-visible, .home button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .wizard { padding: 16px; display: grid; gap: 12px; }
 .wizard-steps { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
 .wizard-steps button { border: 1px solid var(--line); background: var(--card); min-height: 36px; padding: 0 8px; }

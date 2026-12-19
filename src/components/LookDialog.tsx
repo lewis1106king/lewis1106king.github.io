@@ -10,7 +10,9 @@ export function useLook(): Look {
     const sync = () => {
       const next = loadLook();
       setLook(next);
-      applyLook(next);
+      const hash = window.location.hash.replace(/^#/, '') || '/';
+      const publicPage = hash === '/' || hash.startsWith('/tech') || hash.startsWith('/guide') || hash.startsWith('/lab') && !hash.startsWith('/lab-pro') || hash.startsWith('/bench');
+      if (!publicPage) applyLook(next);
     };
     sync();
     window.addEventListener('suseak-look', sync);

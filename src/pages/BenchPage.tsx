@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import PublicShell from '../public/PublicShell';
 
 type Aggregate = {
   droneCount: number;
@@ -15,7 +16,17 @@ type Aggregate = {
   successTimeMean: number | null;
   failTimeMean: number | null;
   timeoutCount: number;
-  photoCompleteCount: number;
+};
+
+type Run = {
+  searchTimeS: number;
+  completion: number;
+  overlapRatio: number;
+  distanceByDroneM: number[];
+  batteryUsedPct: number[];
+  reassignS: number | null;
+  outcome: string;
+  success: boolean;
 };
 
 type Report = {
@@ -23,10 +34,11 @@ type Report = {
   seeds: number[];
   generatedAt: string;
   command: string;
+  failAtS: number;
   successRule: string;
   overlapNote: string;
   aggregates: Aggregate[];
-  rows: Array<{ droneCount: number; nearest: { completion: number; overlapRatio: number; searchTimeS: number; outcome: string; success: boolean }; weighted: { completion: number; overlapRatio: number; searchTimeS: number; outcome: string; success: boolean } }>;
+  rows: Array<{ droneCount: number; nearest: Run; weighted: Run }>;
 };
 
 function pct(value: number): string {
@@ -37,7 +49,6 @@ export default function BenchPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState('');
   const [fault, setFault] = useState('lost');
-  const [policy, setPolicy] = useState<'nearest' | 'weighted'>('weighted');
 
   useEffect(() => {
     void fetch(`${import.meta.env.BASE_URL}benchmark-results.json`)
@@ -49,84 +60,90 @@ export default function BenchPage() {
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : '결과를 읽지 못했습니다.'));
   }, []);
 
-  const rows = useMemo(
-    () => (report?.aggregates ?? []).filter((row) => row.failKind === fault && row.policy === policy),
-    [report, fault, policy],
-  );
+  const headline = useMemo(() => {
+    const rows = report?.aggregates ?? [];
+    return [3, 5, 10].map((count) => ({
+      count,
+      nearest: rows.find((row) => row.droneCount === count && row.policy === 'nearest' && row.failKind === fault),
+      weighted: rows.find((row) => row.droneCount === count && row.policy === 'weighted' && row.failKind === fault),
+    }));
+  }, [report, fault]);
 
   return (
-    <main className="analytics">
-      <p className="kicker">08 성능 분석</p>
-      <h1>최근접 배정과 가중치 배정</h1>
-      <p className="muted">표시 값은 `pnpm bench`가 저장한 측정값입니다. 성공·실패 임무의 시간을 한 줄로 섞어 비교하지 않습니다.</p>
-      {error ? <p className="error" role="alert">{error}</p> : null}
-      {report ? (
-        <>
-          <p className="muted">시드 {report.seeds.join(', ')} · {report.command} · {report.generatedAt}</p>
-          <p>{report.successRule}</p>
-          <p>{report.overlapNote}</p>
-          <div className="filters">
-            <label>장애
+    <PublicShell active="#/bench">
+      <main className="plain page-top">
+        <h1>성능 검증</h1>
+        <p className="notice">아래 숫자는 실제 비행 결과가 아닙니다. 같은 조건의 시뮬레이션을 여러 번 돌린 측정값입니다.</p>
+        {error ? <p role="alert">{error}</p> : null}
+        {!report && !error ? <p>측정 결과를 불러오는 중입니다.</p> : null}
+        {report ? (
+          <>
+            <p>성공은 촬영이 99.9% 이상이고, 제한 시간 안에 끝난 경우만입니다. 촬영이 조금 모자라면 실패입니다.</p>
+            <label>가정한 문제
               <select value={fault} onChange={(event) => setFault(event.target.value)}>
                 <option value="lost">통신 두절</option>
                 <option value="battery">배터리 부족</option>
                 <option value="fault">기체 고장</option>
               </select>
             </label>
-            <label>방식
-              <select value={policy} onChange={(event) => setPolicy(event.target.value as 'nearest' | 'weighted')}>
-                <option value="weighted">가중치</option>
-                <option value="nearest">최근접</option>
-              </select>
-            </label>
-          </div>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>대수</th><th>n</th><th>촬영 평균±편차</th><th>중복 평균±편차</th><th>성공률</th><th>성공 시간 평균</th><th>실패 시간 평균</th><th>시간초과</th><th>촬영완료</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={`${row.droneCount}-${row.policy}-${row.failKind}`}>
-                    <td>{row.droneCount}</td>
-                    <td>{row.n}</td>
-                    <td>{pct(row.completionMean)} ± {pct(row.completionStd)}</td>
-                    <td>{pct(row.overlapMean)} ± {pct(row.overlapStd)}</td>
-                    <td>{pct(row.successRate)}</td>
-                    <td>{row.successTimeMean === null ? '—' : `${row.successTimeMean.toFixed(1)}s`}</td>
-                    <td>{row.failTimeMean === null ? '—' : `${row.failTimeMean.toFixed(1)}s`}</td>
-                    <td>{row.timeoutCount}</td>
-                    <td>{row.photoCompleteCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <h2>기준 시드 {report.seed} · 통신 두절</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr><th>대수</th><th>방식</th><th>시간</th><th>촬영</th><th>중복</th><th>결과</th><th>성공</th></tr>
-              </thead>
-              <tbody>
-                {report.rows.flatMap((row) => [row.nearest, row.weighted].map((run, index) => (
-                  <tr key={`${row.droneCount}-${index}`}>
-                    <td>{row.droneCount}</td>
-                    <td>{index === 0 ? '최근접' : '가중치'}</td>
-                    <td>{run.searchTimeS.toFixed(1)}s</td>
-                    <td>{pct(run.completion)}</td>
-                    <td>{pct(run.overlapRatio)}</td>
-                    <td>{run.outcome}</td>
-                    <td>{run.success ? '성공' : '실패'}</td>
-                  </tr>
-                )))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : <p className="muted">측정 결과를 불러오는 중</p>}
-    </main>
+            <div className="compare">
+              {headline.map((item) => (
+                <article key={item.count}>
+                  <h2>드론 {item.count}대</h2>
+                  <p>가까운 드론만 고르기: 촬영 {item.nearest ? `${pct(item.nearest.completionMean)} ± ${pct(item.nearest.completionStd)}` : '—'} · 성공 {item.nearest ? pct(item.nearest.successRate) : '—'} · n={item.nearest?.n ?? '—'}</p>
+                  <p>여러 조건을 함께 보기: 촬영 {item.weighted ? `${pct(item.weighted.completionMean)} ± ${pct(item.weighted.completionStd)}` : '—'} · 성공 {item.weighted ? pct(item.weighted.successRate) : '—'} · n={item.weighted?.n ?? '—'}</p>
+                  <p>걸린 시간 평균: 가까운 쪽 {item.nearest ? `${item.nearest.timeMean.toFixed(1)}초` : '—'}, 함께 보기 {item.weighted ? `${item.weighted.timeMean.toFixed(1)}초` : '—'}</p>
+                </article>
+              ))}
+            </div>
+            <p>10대에서 촬영이 끝나지 않거나 시간이 넘치면 성공으로 세지 않습니다. 구역을 잘게 나누면 이웃 드론의 카메라 범위가 겹칠 수 있습니다.</p>
+            <details>
+              <summary>자세한 측정값 보기</summary>
+              <p>시드 {report.seeds.join(', ')} · 문제 발생 {report.failAtS}초 · {report.command} · {report.generatedAt}</p>
+              <p>{report.successRule}</p>
+              <p>{report.overlapNote}</p>
+              <table>
+                <thead>
+                  <tr><th>대수</th><th>방식</th><th>n</th><th>촬영</th><th>겹침</th><th>시간</th><th>성공률</th><th>시간 초과</th></tr>
+                </thead>
+                <tbody>
+                  {report.aggregates.filter((row) => row.failKind === fault).map((row) => (
+                    <tr key={`${row.droneCount}-${row.policy}`}>
+                      <td>{row.droneCount}</td>
+                      <td>{row.policy === 'nearest' ? '최근접' : '가중치'}</td>
+                      <td>{row.n}</td>
+                      <td>{pct(row.completionMean)} ± {pct(row.completionStd)}</td>
+                      <td>{pct(row.overlapMean)} ± {pct(row.overlapStd)}</td>
+                      <td>{row.timeMean.toFixed(1)} ± {row.timeStd.toFixed(1)}초</td>
+                      <td>{pct(row.successRate)}</td>
+                      <td>{row.timeoutCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <h2>기준 시드 {report.seed}의 거리, 배터리, 재배정 시간</h2>
+              <p>이 표는 여러 시드 평균이 아니라 기준 시드 한 번의 통신 두절 기록입니다. 저장된 결과 파일의 개별 행이 그 조건만 담고 있기 때문입니다.</p>
+              <table>
+                <thead>
+                  <tr><th>대수</th><th>방식</th><th>비행거리</th><th>배터리 사용</th><th>재배정</th><th>결과</th></tr>
+                </thead>
+                <tbody>
+                  {report.rows.flatMap((row) => ([['최근접', row.nearest], ['가중치', row.weighted]] as const).map(([label, run]) => (
+                    <tr key={`${row.droneCount}-${label}`}>
+                      <td>{row.droneCount}</td>
+                      <td>{label}</td>
+                      <td>{Math.round(run.distanceByDroneM.reduce((sum, value) => sum + value, 0)).toLocaleString('ko-KR')}m</td>
+                      <td>{run.batteryUsedPct.map((value) => `${value.toFixed(1)}%`).join(', ')}</td>
+                      <td>{run.reassignS === null ? '—' : `${run.reassignS.toFixed(1)}초`}</td>
+                      <td>{run.success ? '성공' : '실패'} · {run.outcome}</td>
+                    </tr>
+                  )))}
+                </tbody>
+              </table>
+            </details>
+          </>
+        ) : null}
+      </main>
+    </PublicShell>
   );
 }

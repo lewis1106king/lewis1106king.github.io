@@ -1,5 +1,5 @@
 const BASE = new URL(self.registration.scope).pathname;
-const CACHE = `suseak-live-v15:${BASE}`;
+const CACHE = `suseak-live-v16:${BASE}`;
 const SHELL = [BASE, `${BASE}index.html`, `${BASE}icon.svg`];
 
 self.addEventListener('install', (event) => {
@@ -30,7 +30,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE && key.startsWith('suseak-live-v15:')).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key !== CACHE && key.startsWith('suseak-live-v16:')).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });

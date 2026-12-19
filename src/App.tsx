@@ -4,11 +4,15 @@ import { selfId } from './sync/identity';
 import AppShell, { type NavId } from './shell/AppShell';
 import CodePage from './pages/CodePage';
 import WorkspacePage from './pages/WorkspacePage';
+import HomePage from './pages/HomePage';
 import MissionScreen from './pages/MissionScreen';
 import NamePage from './pages/NamePage';
 import SharePage from './pages/SharePage';
 import WizardPage from './pages/WizardPage';
 import LabPage from './pages/LabPage';
+import PublicSimPage from './pages/PublicSimPage';
+import TechPage from './pages/TechPage';
+import GuidePage from './pages/GuidePage';
 import BenchPage from './pages/BenchPage';
 import { EvidencePage, FleetPage, LogsPage, SettingsPage } from './pages/SupportPages';
 import { loadLook, applyLook } from './lib/look-store';
@@ -16,9 +20,13 @@ import { listMissions } from './sync/db';
 
 type Route =
   | { name: 'home' }
+  | { name: 'workspace' }
   | { name: 'start' }
   | { name: 'join' }
   | { name: 'lab' }
+  | { name: 'labPro' }
+  | { name: 'tech' }
+  | { name: 'guide' }
   | { name: 'bench' }
   | { name: 'ops' }
   | { name: 'fleet' }
@@ -39,13 +47,17 @@ function parseRoute(): Route {
   if (named) return { name: 'name', code: named[1].toUpperCase() };
   if (hash.startsWith('/start')) return { name: 'start' };
   if (hash.startsWith('/join')) return { name: 'join' };
+  if (hash.startsWith('/lab-pro')) return { name: 'labPro' };
   if (hash.startsWith('/lab')) return { name: 'lab' };
+  if (hash.startsWith('/tech')) return { name: 'tech' };
+  if (hash.startsWith('/guide')) return { name: 'guide' };
   if (hash.startsWith('/bench')) return { name: 'bench' };
   if (hash.startsWith('/ops')) return { name: 'ops' };
   if (hash.startsWith('/fleet')) return { name: 'fleet' };
   if (hash.startsWith('/evidence')) return { name: 'evidence' };
   if (hash.startsWith('/logs')) return { name: 'logs' };
   if (hash.startsWith('/settings')) return { name: 'settings' };
+  if (hash.startsWith('/workspace')) return { name: 'workspace' };
   return { name: 'home' };
 }
 
@@ -56,7 +68,7 @@ function go(path: string) {
 function navOf(route: Route): NavId {
   if (route.name === 'start') return 'plan';
   if (route.name === 'mission' || route.name === 'ops' || route.name === 'share') return 'ops';
-  if (route.name === 'lab') return 'lab';
+  if (route.name === 'labPro') return 'lab';
   if (route.name === 'bench') return 'bench';
   if (route.name === 'fleet') return 'fleet';
   if (route.name === 'evidence') return 'evidence';
@@ -68,14 +80,15 @@ function navOf(route: Route): NavId {
 export default function App() {
   const [route, setRoute] = useState<Route>(parseRoute);
   const me = selfId();
-  useLook();
+  const look = useLook();
+  const publicRoute = route.name === 'home' || route.name === 'tech' || route.name === 'guide' || route.name === 'lab' || route.name === 'bench';
 
   useEffect(() => {
-    applyLook(loadLook());
+    if (!publicRoute) applyLook(loadLook());
     const onHash = () => setRoute(parseRoute());
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  }, [publicRoute, look.night]);
 
   useEffect(() => {
     if (route.name !== 'ops') return;
@@ -84,11 +97,16 @@ export default function App() {
     });
   }, [route.name]);
 
+  if (route.name === 'home') return <HomePage />;
+  if (route.name === 'tech') return <TechPage />;
+  if (route.name === 'guide') return <GuidePage />;
+  if (route.name === 'lab') return <PublicSimPage />;
+  if (route.name === 'bench') return <BenchPage />;
+
   let screen = <WorkspacePage onStart={() => go('/start')} onJoin={() => go('/join')} onLab={() => go('/lab')} onBench={() => go('/bench')} onOpen={(code) => go(`/m/${code}`)} />;
   if (route.name === 'start') screen = <WizardPage onCreated={(code) => go(`/s/${code}`)} onHome={() => go('/')} />;
   else if (route.name === 'join') screen = <CodePage onBack={() => go('/')} onCode={(code) => go(`/j/${code}`)} />;
-  else if (route.name === 'lab') screen = <LabPage />;
-  else if (route.name === 'bench') screen = <BenchPage />;
+  else if (route.name === 'labPro') screen = <LabPage />;
   else if (route.name === 'fleet') screen = <FleetPage />;
   else if (route.name === 'evidence') screen = <EvidencePage />;
   else if (route.name === 'logs') screen = <LogsPage />;
