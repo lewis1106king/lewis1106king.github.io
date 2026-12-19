@@ -18,8 +18,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout live root source
         uses: actions/checkout@v4
+        with:
+          path: root
+      - name: Checkout v2 source
+        uses: actions/checkout@v4
+        with:
+          ref: cursor/multi-drone-sar-c2-40d1
+          path: v2
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -28,20 +35,35 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build static site
+      - name: Build live root site
+        working-directory: root
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: pnpm build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Build v2 site
+        working-directory: v2
+        env:
+          VITE_BASE: /v2/
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Assemble Pages artifact
+        run: |
+          mkdir -p site/v2
+          cp -a root/dist/. site/
+          cp -a v2/dist/. site/v2/
+          grep -q 'index-DGSoYfun.js' site/index.html
+          grep -q '/v2/assets/' site/v2/index.html
+          test -f site/v2/benchmark-results.json
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload static site
         uses: actions/upload-pages-artifact@v4
         with:
-          path: ./dist
+          path: ./site
 
   deploy:
     needs: build
