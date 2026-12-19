@@ -48,24 +48,33 @@ function num(value, digits = 1) {
   return value === null || value === undefined ? '—' : Number(value).toFixed(digits);
 }
 
-console.log(`seed=${report.seed} command=${report.command} generatedAt=${report.generatedAt}`);
-console.log('drones\tpolicy\ttime_s\tcomplete\ overlap\tdetect_s\treassign_s\trecover_s\tsuccess\tdist_m\tbattery');
+console.log(`seed=${report.seed} seeds=${report.seeds.join(',')} command=${report.command} generatedAt=${report.generatedAt}`);
+console.log(report.successRule);
+console.log('primary seed rows');
+console.log('drones\tpolicy\ttime_s\tcomplete\overlap\toutcome\tsuccess');
 for (const row of report.rows) {
   for (const run of [row.nearest, row.weighted]) {
-    const dist = run.distanceByDroneM.reduce((sum, item) => sum + item, 0);
-    const bat = run.batteryUsedPct.reduce((sum, item) => sum + item, 0);
     console.log([
       row.droneCount,
       run.policy,
       num(run.searchTimeS, 1),
       pct(run.completion),
       pct(run.overlapRatio),
-      num(run.detectS, 1),
-      num(run.reassignS, 1),
-      num(run.recoverS, 1),
+      run.outcome,
       run.success ? 'yes' : 'no',
-      num(dist, 0),
-      num(bat, 1),
     ].join('\t'));
   }
+}
+console.log('aggregates n / completion mean±std / overlap mean±std / successRate');
+for (const row of report.aggregates) {
+  console.log([
+    row.droneCount,
+    row.policy,
+    row.failKind,
+    row.n,
+    `${pct(row.completionMean)}±${pct(row.completionStd)}`,
+    `${pct(row.overlapMean)}±${pct(row.overlapStd)}`,
+    pct(row.successRate),
+    `timeouts=${row.timeoutCount}`,
+  ].join('\t'));
 }

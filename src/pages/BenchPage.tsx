@@ -1,131 +1,132 @@
-import { useEffect, useState } from 'react';
-import Press from '../components/Press';
+import { useEffect, useMemo, useState } from 'react';
 
-type Metrics = {
-  policy: string;
+type Aggregate = {
   droneCount: number;
-  seed: number;
-  searchTimeS: number;
-  completion: number;
-  overlapRatio: number;
-  distanceByDroneM: number[];
-  batteryUsedPct: number[];
-  detectS: number | null;
-  reassignS: number | null;
-  recoverS: number | null;
-  success: boolean;
+  policy: string;
+  failKind: string;
+  n: number;
+  completionMean: number;
+  completionStd: number;
+  overlapMean: number;
+  overlapStd: number;
+  timeMean: number;
+  timeStd: number;
+  successRate: number;
+  successTimeMean: number | null;
+  failTimeMean: number | null;
+  timeoutCount: number;
+  photoCompleteCount: number;
 };
 
 type Report = {
   seed: number;
+  seeds: number[];
   generatedAt: string;
   command: string;
-  failAtS: number;
-  failKind: string;
-  rows: Array<{ droneCount: number; nearest: Metrics; weighted: Metrics }>;
+  successRule: string;
+  overlapNote: string;
+  aggregates: Aggregate[];
+  rows: Array<{ droneCount: number; nearest: { completion: number; overlapRatio: number; searchTimeS: number; outcome: string; success: boolean }; weighted: { completion: number; overlapRatio: number; searchTimeS: number; outcome: string; success: boolean } }>;
 };
 
 function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-function num(value: number | null, digits = 1): string {
-  return value === null ? '—' : value.toFixed(digits);
-}
-
-function Bar({ label, nearest, weighted, max }: { label: string; nearest: number; weighted: number; max: number }) {
-  const n = max > 0 ? (nearest / max) * 100 : 0;
-  const w = max > 0 ? (weighted / max) * 100 : 0;
-  return (
-    <div className="bench-bar">
-      <span>{label}</span>
-      <div>
-        <i className="near" style={{ width: `${n}%` }} />
-        <b>최근접 {nearest.toFixed(1)}</b>
-      </div>
-      <div>
-        <i className="weight" style={{ width: `${w}%` }} />
-        <b>가중치 {weighted.toFixed(1)}</b>
-      </div>
-    </div>
-  );
-}
-
-export default function BenchPage({ onHome }: { onHome: () => void }) {
+export default function BenchPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState('');
+  const [fault, setFault] = useState('lost');
+  const [policy, setPolicy] = useState<'nearest' | 'weighted'>('weighted');
 
   useEffect(() => {
     void fetch(`${import.meta.env.BASE_URL}benchmark-results.json`)
       .then((response) => {
-        if (!response.ok) throw new Error('측정 결과 파일이 없습니다. pnpm bench를 먼저 실행하세요.');
+        if (!response.ok) throw new Error('측정 결과 파일이 없습니다.');
         return response.json() as Promise<Report>;
       })
       .then(setReport)
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : '결과를 읽지 못했습니다.'));
   }, []);
 
+  const rows = useMemo(
+    () => (report?.aggregates ?? []).filter((row) => row.failKind === fault && row.policy === policy),
+    [report, fault, policy],
+  );
+
   return (
-    <main className="bench-page">
-      <button className="text-link back" type="button" onClick={onHome}>홈</button>
-      <p className="eyebrow">정량 검증 · 시뮬레이션</p>
+    <main className="analytics">
+      <p className="kicker">08 성능 분석</p>
       <h1>최근접 배정과 가중치 배정</h1>
-      <p className="sub">아래 숫자는 브라우저가 지어낸 값이 아니라, 같은 시드로 헤드리스 시뮬레이터를 돌려 저장한 측정값입니다. 실제 비행 기록이 아닙니다.</p>
+      <p className="muted">표시 값은 `pnpm bench`가 저장한 측정값입니다. 성공·실패 임무의 시간을 한 줄로 섞어 비교하지 않습니다.</p>
       {error ? <p className="error" role="alert">{error}</p> : null}
-      {!report && !error ? <p className="sub">측정 결과를 불러오는 중입니다.</p> : null}
       {report ? (
         <>
-          <p className="sub">시드 {report.seed} · 명령 `{report.command}` · 생성 {report.generatedAt} · {report.failAtS}초에 1번 기체 {report.failKind} 주입</p>
-          <div className="bench-table-wrap">
-            <table className="bench-table">
+          <p className="muted">시드 {report.seeds.join(', ')} · {report.command} · {report.generatedAt}</p>
+          <p>{report.successRule}</p>
+          <p>{report.overlapNote}</p>
+          <div className="filters">
+            <label>장애
+              <select value={fault} onChange={(event) => setFault(event.target.value)}>
+                <option value="lost">통신 두절</option>
+                <option value="battery">배터리 부족</option>
+                <option value="fault">기체 고장</option>
+              </select>
+            </label>
+            <label>방식
+              <select value={policy} onChange={(event) => setPolicy(event.target.value as 'nearest' | 'weighted')}>
+                <option value="weighted">가중치</option>
+                <option value="nearest">최근접</option>
+              </select>
+            </label>
+          </div>
+          <div className="table-wrap">
+            <table>
               <thead>
                 <tr>
-                  <th>대수</th>
-                  <th>방식</th>
-                  <th>시간(s)</th>
-                  <th>촬영완료</th>
-                  <th>중복</th>
-                  <th>감지(s)</th>
-                  <th>재배정(s)</th>
-                  <th>복구(s)</th>
-                  <th>성공</th>
-                  <th>거리(m)</th>
-                  <th>배터리(%p)</th>
+                  <th>대수</th><th>n</th><th>촬영 평균±편차</th><th>중복 평균±편차</th><th>성공률</th><th>성공 시간 평균</th><th>실패 시간 평균</th><th>시간초과</th><th>촬영완료</th>
                 </tr>
               </thead>
               <tbody>
-                {report.rows.flatMap((row) => [row.nearest, row.weighted].map((run) => (
-                  <tr key={`${row.droneCount}-${run.policy}`}>
+                {rows.map((row) => (
+                  <tr key={`${row.droneCount}-${row.policy}-${row.failKind}`}>
                     <td>{row.droneCount}</td>
-                    <td>{run.policy === 'weighted' ? '가중치' : '최근접'}</td>
-                    <td>{num(run.searchTimeS)}</td>
+                    <td>{row.n}</td>
+                    <td>{pct(row.completionMean)} ± {pct(row.completionStd)}</td>
+                    <td>{pct(row.overlapMean)} ± {pct(row.overlapStd)}</td>
+                    <td>{pct(row.successRate)}</td>
+                    <td>{row.successTimeMean === null ? '—' : `${row.successTimeMean.toFixed(1)}s`}</td>
+                    <td>{row.failTimeMean === null ? '—' : `${row.failTimeMean.toFixed(1)}s`}</td>
+                    <td>{row.timeoutCount}</td>
+                    <td>{row.photoCompleteCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <h2>기준 시드 {report.seed} · 통신 두절</h2>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>대수</th><th>방식</th><th>시간</th><th>촬영</th><th>중복</th><th>결과</th><th>성공</th></tr>
+              </thead>
+              <tbody>
+                {report.rows.flatMap((row) => [row.nearest, row.weighted].map((run, index) => (
+                  <tr key={`${row.droneCount}-${index}`}>
+                    <td>{row.droneCount}</td>
+                    <td>{index === 0 ? '최근접' : '가중치'}</td>
+                    <td>{run.searchTimeS.toFixed(1)}s</td>
                     <td>{pct(run.completion)}</td>
                     <td>{pct(run.overlapRatio)}</td>
-                    <td>{num(run.detectS)}</td>
-                    <td>{num(run.reassignS)}</td>
-                    <td>{num(run.recoverS)}</td>
+                    <td>{run.outcome}</td>
                     <td>{run.success ? '성공' : '실패'}</td>
-                    <td>{Math.round(run.distanceByDroneM.reduce((sum, item) => sum + item, 0))}</td>
-                    <td>{run.batteryUsedPct.reduce((sum, item) => sum + item, 0).toFixed(1)}</td>
                   </tr>
                 )))}
               </tbody>
             </table>
           </div>
-          <section className="bench-charts">
-            {report.rows.map((row) => (
-              <article key={row.droneCount}>
-                <h2>드론 {row.droneCount}대</h2>
-                <Bar label="수색 시간(s)" nearest={row.nearest.searchTimeS} weighted={row.weighted.searchTimeS} max={Math.max(row.nearest.searchTimeS, row.weighted.searchTimeS)} />
-                <Bar label="촬영 완료율(%)" nearest={row.nearest.completion * 100} weighted={row.weighted.completion * 100} max={100} />
-                <Bar label="중복 비율(%)" nearest={row.nearest.overlapRatio * 100} weighted={row.weighted.overlapRatio * 100} max={100} />
-              </article>
-            ))}
-          </section>
-          <p className="sub">재배정 0.0초는 시뮬레이터가 이상을 감지한 같은 틱에서 알고리즘을 다시 돌렸다는 뜻입니다. 실제 무선 재배정 지연이 아닙니다. 1대 시나리오는 유일한 기체가 두절되면 이어받을 기체가 없어 실패합니다.</p>
         </>
-      ) : null}
-      <Press onClick={onHome}>홈으로</Press>
+      ) : <p className="muted">측정 결과를 불러오는 중</p>}
     </main>
   );
 }

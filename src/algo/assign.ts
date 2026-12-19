@@ -49,7 +49,7 @@ export type AssignResult = {
   ranking: ScoreBreakdown[];
 };
 
-const WEIGHTS = {
+export const ASSIGN_WEIGHTS = {
   distance: 0.18,
   eta: 0.14,
   battery: 0.16,
@@ -61,6 +61,8 @@ const WEIGHTS = {
   priority: 0.04,
   rth: 0.02,
 };
+
+const WEIGHTS = ASSIGN_WEIGHTS;
 
 function originOf(task: AssignTask): LatLng | null {
   return centroid(task.path);

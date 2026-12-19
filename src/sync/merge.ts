@@ -40,7 +40,7 @@ export function toWire(data: MissionData): Wire {
     events: data.events.slice(0, 40),
     notices: data.notices.slice(0, 20),
     waypoints: (data.waypoints ?? []).slice(0, 40),
-    lastSeen: data.lastSeen ?? null,
+    lastSeen: null,
   };
 }
 

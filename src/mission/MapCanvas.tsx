@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import type { LatLng } from '../domain/rules';
+import { escapeHtml, type LatLng } from '../domain/rules';
 import { taskLabel } from '../domain/rules';
 import { cellCovers, searchGrid } from '../map/geo';
 import { zoneCover } from '../domain/brief';
@@ -181,7 +181,7 @@ export default function MapCanvas({
         fillOpacity: selected ? 0.22 : 0.12,
       });
       const coverLabel = bare ? '미수색' : `수색 ${Math.round((cover.seen / Math.max(cover.total, 1)) * 100)}%`;
-      polygon.bindTooltip(`${zone.label} · ${taskLabel[zone.taskStatus]} · ${coverLabel}`, { permanent: window.innerWidth >= 700, direction: 'center', className: 'zone-label' });
+      polygon.bindTooltip(escapeHtml(`${zone.label} · ${taskLabel[zone.taskStatus]} · ${coverLabel}`), { permanent: false, direction: 'center', className: 'zone-label' });
       polygon.on('click', (event) => {
         if (pickRef.current) return;
         L.DomEvent.stopPropagation(event);
@@ -240,7 +240,7 @@ export default function MapCanvas({
         weight: 2,
         fillColor: marks[point.kind] ?? '#ff9f0a',
         fillOpacity: 1,
-      }).bindTooltip(point.label, { permanent: true, direction: 'top', className: 'zone-label' });
+      }).bindTooltip(escapeHtml(point.label), { permanent: false, direction: 'top', className: 'zone-label' });
       marker.on('click', (event) => {
         L.DomEvent.stopPropagation(event);
         pointRef.current?.(point.id);
@@ -300,7 +300,7 @@ export default function MapCanvas({
           iconAnchor: [14, 22],
         }),
         zIndexOffset: 400,
-      }).bindTooltip(member.callsign, { permanent: true, direction: 'right', className: 'zone-label' });
+      }).bindTooltip(escapeHtml(member.callsign), { permanent: false, direction: 'right', className: 'zone-label' });
       marker.on('click', (event) => {
         L.DomEvent.stopPropagation(event);
         memberRef.current?.(member.userId);

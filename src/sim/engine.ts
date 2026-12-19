@@ -374,8 +374,14 @@ export class SearchSim {
       return;
     }
     const plan = coveragePath(part.path, this.config.altitudeM, this.config.camera);
+    const open = unfinishedCells(this.cells);
+    const trimmed = plan.waypoints.filter((waypoint) => open.some((cell) => {
+      const center = { lat: (cell.south + cell.north) / 2, lng: (cell.west + cell.east) / 2 };
+      return movedMeters(waypoint, center) <= Math.max(36, this.config.altitudeM);
+    }));
+    const nextPath = trimmed.length >= 2 ? trimmed : plan.waypoints;
     const start = winner.pathIndex;
-    winner.path = [...winner.path.slice(start), ...plan.waypoints];
+    winner.path = [...winner.path.slice(start), ...nextPath];
     winner.pathIndex = 0;
     winner.flying = true;
     winner.partitionId = winner.partitionId ?? part.id;

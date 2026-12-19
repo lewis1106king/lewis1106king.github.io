@@ -31,7 +31,8 @@ export default function SharePage({ code, onMap, onHome }: { code: string; onMap
   return (
     <main className="flow share">
       <button className="text-link back" type="button" onClick={onHome}>홈</button>
-      <h1>이 코드를<br />보내세요.</h1>
+      <h1>임무 참여</h1>
+      <p className="muted">개발·시연 환경입니다. 공개 MQTT 중계를 쓰며 서버 인증이 없습니다. 참여 코드를 아는 기기는 상태를 볼 수 있습니다. 사진과 최종 목격 좌표는 이 중계로 보내지 않습니다.</p>
       <p className="code-huge" data-code={code}>{code}</p>
       {qr ? <img className="qr" src={qr} alt="참여 링크" /> : <div className="qr skeleton" />}
       <button className="text-link" type="button" onClick={() => void copy()}>{copied ? '복사했어요' : '링크 복사'}</button>

@@ -185,11 +185,7 @@ export class LiveRoom {
   private push(): void {
     if (!this.data) return;
     this.mqtt.publish(this.stateTopic(), JSON.stringify(toWire(this.data)), true);
-    for (const photo of this.data.photos) {
-      if (!photo.url || this.sentPhotos.has(photo.id)) continue;
-      this.sentPhotos.add(photo.id);
-      this.mqtt.publish(this.photoTopic(photo.id), photo.url, true);
-    }
+    // 공개 중계에는 사진 원본과 최종 목격 좌표를 올리지 않는다. 이 브라우저 IndexedDB에만 남긴다.
   }
 
   refreshPhase(): void {

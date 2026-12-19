@@ -8,12 +8,17 @@ import MapCanvas from '../mission/MapCanvas';
 import { defaultArea, defaultConfig, SearchSim, type SimSnapshot } from '../sim/engine';
 import type { Member, Zone } from '../mission/types';
 
-export default function LabPage({ onHome }: { onHome: () => void }) {
+export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
   const [count, setCount] = useState(3);
   const [policy, setPolicy] = useState<'nearest' | 'weighted'>('weighted');
   const [speed, setSpeed] = useState(4);
   const [noise, setNoise] = useState(1.5);
   const [delay, setDelay] = useState(200);
+  const [seed, setSeed] = useState(20261219);
+  const [altitude, setAltitude] = useState(40);
+  const [faultDrone, setFaultDrone] = useState('D1');
+  const [faultKind, setFaultKind] = useState<'lost' | 'battery' | 'fault'>('lost');
+  const [confirmReset, setConfirmReset] = useState(false);
   const [running, setRunning] = useState(false);
   const simRef = useRef<SearchSim | null>(null);
   const [snap, setSnap] = useState<SimSnapshot | null>(null);
@@ -25,8 +30,10 @@ export default function LabPage({ onHome }: { onHome: () => void }) {
       policy,
       gpsNoiseM: noise,
       commsDelayMs: delay,
-      failAtS: 180,
-      failKind: 'lost',
+      altitudeM: altitude,
+      seed,
+      failAtS: null,
+      failKind: null,
       failDroneIndex: 0,
       speedScale: 1,
     }));
@@ -35,7 +42,7 @@ export default function LabPage({ onHome }: { onHome: () => void }) {
     setRunning(false);
   };
 
-  useEffect(() => { rebuild(); }, [count, policy, noise, delay]);
+  useEffect(() => { rebuild(); }, [count, policy, noise, delay, seed, altitude]);
 
   useEffect(() => {
     if (!running) return undefined;
@@ -82,7 +89,7 @@ export default function LabPage({ onHome }: { onHome: () => void }) {
   return (
     <div className="gcs lab">
       <header className="gcs-top">
-        <button className="text-link" type="button" onClick={onHome}>홈</button>
+        <a className="text-link" href="#/">홈</a>
         <strong>다중 드론 시뮬레이터</strong>
         <span className="mode-pill sim">시뮬레이션 · 실제 기체 아님</span>
         <button className="text-link" type="button" onClick={() => {
@@ -106,15 +113,35 @@ export default function LabPage({ onHome }: { onHome: () => void }) {
         <label>배속 {speed}x<input type="range" min={1} max={12} value={speed} onChange={(event) => setSpeed(Number(event.target.value))} /></label>
         <label>GPS 오차 {noise}m<input type="range" min={0} max={12} step={0.5} value={noise} onChange={(event) => setNoise(Number(event.target.value))} /></label>
         <label>통신 지연 {delay}ms<input type="range" min={0} max={2000} step={50} value={delay} onChange={(event) => setDelay(Number(event.target.value))} /></label>
-        <p className="sub">구역 면적 {Math.round(ringAreaM2(area)).toLocaleString('ko-KR')}㎡ · 시드 20261219</p>
+        <label>시드<input value={seed} onChange={(event) => setSeed(Number(event.target.value) || 0)} /></label>
+        <label>고도 {altitude}m<input type="range" min={20} max={80} value={altitude} onChange={(event) => setAltitude(Number(event.target.value))} /></label>
+        <p className="sub">구역 면적 {Math.round(ringAreaM2(area)).toLocaleString('ko-KR')}㎡ · 시드 {seed}</p>
         <div className="pair">
           <Press onClick={() => setRunning(true)}>시작</Press>
           <button className="press press-quiet" type="button" onClick={() => setRunning(false)}>일시정지</button>
         </div>
-        <button className="press press-quiet" type="button" onClick={rebuild}>초기화</button>
-        <button className="press press-danger" type="button" onClick={() => { simRef.current?.inject('lost', 'D1'); setSnap(simRef.current?.snapshot() ?? null); }}>D1 통신 두절</button>
-        <button className="press press-quiet" type="button" onClick={() => { simRef.current?.inject('battery', 'D1'); setSnap(simRef.current?.snapshot() ?? null); }}>D1 배터리 부족</button>
-        <button className="press press-quiet" type="button" onClick={() => { simRef.current?.inject('fault', 'D2'); setSnap(simRef.current?.snapshot() ?? null); }}>D2 기체 고장</button>
+        <button className="press press-quiet" type="button" onClick={() => setConfirmReset(true)}>초기화</button>
+        {confirmReset ? (
+          <div className="confirm-inline">
+            <p>초기화하면 현재 시뮬 결과와 이벤트가 삭제됩니다.</p>
+            <button type="button" className="press press-danger" onClick={() => { rebuild(); setConfirmReset(false); }}>삭제하고 초기화</button>
+            <button type="button" className="press press-quiet" onClick={() => setConfirmReset(false)}>취소</button>
+          </div>
+        ) : null}
+        <label>장애 기체
+          <select value={faultDrone} onChange={(event) => setFaultDrone(event.target.value)}>
+            {(snap?.drones ?? []).map((drone) => <option key={drone.id} value={drone.id}>{drone.id}</option>)}
+          </select>
+        </label>
+        <label>장애 유형
+          <select value={faultKind} onChange={(event) => setFaultKind(event.target.value as 'lost' | 'battery' | 'fault')}>
+            <option value="lost">통신 두절</option>
+            <option value="battery">배터리 부족</option>
+            <option value="fault">기체 고장</option>
+          </select>
+        </label>
+        <button className="press press-danger" type="button" onClick={() => { simRef.current?.inject(faultKind, faultDrone); setSnap(simRef.current?.snapshot() ?? null); }}>선택 기체에 장애 주입</button>
+        <p className="sub">장애 주입은 시뮬레이션에서만 됩니다. 통신 지연과 GPS 오차는 위 설정으로 넣습니다.</p>
         {(snap?.drones ?? []).map((drone) => (
           <article key={drone.id} className="fleet-card">
             <b>{drone.callsign} · {drone.id}</b>
