@@ -9,7 +9,8 @@ import {
   type MavMessage,
   type PlanItem,
 } from './mavlink-frame';
-import { lawnmower } from './lawn';
+import { lawnmower, spacingFromCamera, surveyWaypoints } from './lawn';
+import { DEFAULT_CAMERA, type CameraModel } from '../algo/camera';
 
 export type Upload = {
   items: PlanItem[];
@@ -17,10 +18,16 @@ export type Upload = {
   result: number | null;
 };
 
-export function surveyMission(path: LatLng[], spacing: number, alt: number, home: LatLng): { items: PlanItem[]; legs: LatLng[] } {
-  const legs = lawnmower(path, spacing);
+export function surveyMission(
+  path: LatLng[],
+  spacing: number,
+  alt: number,
+  home: LatLng,
+  cameraModel: CameraModel = DEFAULT_CAMERA,
+): { items: PlanItem[]; legs: LatLng[] } {
   const height = Math.min(120, Math.max(10, alt));
-  const gap = Math.min(80, Math.max(15, spacing));
+  const gap = spacing > 0 ? Math.min(120, Math.max(8, spacing)) : spacingFromCamera(height, cameraModel);
+  const legs = spacing > 0 ? lawnmower(path, gap) : surveyWaypoints(path, height, cameraModel);
   const homeItem: PlanItem = { command: CMD.navWaypoint, frame: 0, lat: home.lat, lng: home.lng, alt: 0, p1: 0, p2: 0, p3: 0, p4: 0 };
   const camera: PlanItem = { command: CMD.cameraDistance, frame: 2, lat: 0, lng: 0, alt: 0, p1: gap, p2: 0, p3: 0, p4: 0 };
   const route = legs.map((leg): PlanItem => ({

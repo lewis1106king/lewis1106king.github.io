@@ -70,6 +70,7 @@ export class MqttClient {
   private ws: WebSocket | null = null;
   private buffer = new Uint8Array(0);
   private stopped = false;
+  attemptCount = 0;
   private attempt = 0;
   private ping: number | null = null;
   private packetId = 1;
@@ -93,6 +94,7 @@ export class MqttClient {
       if (this.stopped) return;
       const delay = Math.min(8000, 400 * 2 ** this.attempt);
       this.attempt += 1;
+      this.attemptCount = this.attempt;
       window.setTimeout(() => this.connect(), delay);
     };
   }
@@ -157,6 +159,7 @@ export class MqttClient {
         return;
       }
       this.attempt = 0;
+      this.attemptCount = 0;
       this.ready = true;
       this.ping = window.setInterval(() => {
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array([0xc0, 0x00]));

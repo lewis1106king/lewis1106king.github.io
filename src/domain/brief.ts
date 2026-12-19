@@ -1,3 +1,5 @@
+import { DEFAULT_CAMERA } from '../algo/camera';
+import { buildCoverageGrid, markFootprint } from '../algo/coverage';
 import { cellCovers, searchGrid } from '../map/geo';
 import type { MissionData } from '../mission/types';
 
@@ -5,6 +7,19 @@ export function zoneCover(path: { lat: number; lng: number }[], trails: { lat: n
   const cells = searchGrid(path, stepMeters);
   const seen = cells.filter((cell) => trails.some((point) => cellCovers(cell, point))).length;
   return { seen, total: cells.length };
+}
+
+export function zoneCoverFov(
+  path: { lat: number; lng: number }[],
+  samples: Array<{ lat: number; lng: number; alt?: number | null; id?: string }>,
+  altitudeM = 40,
+): { seen: number; total: number; photographed: number } {
+  let cells = buildCoverageGrid(path, Math.max(16, altitudeM));
+  for (const sample of samples) {
+    cells = markFootprint(cells, sample, sample.alt ?? altitudeM, DEFAULT_CAMERA, sample.id ?? 'track', true);
+  }
+  const photographed = cells.filter((cell) => cell.state === 'photographed' || cell.state === 'confirmed' || cell.state === 'reviewing').length;
+  return { seen: photographed, total: cells.length, photographed };
 }
 
 export function briefingText(data: MissionData, stepMeters = 40): string {

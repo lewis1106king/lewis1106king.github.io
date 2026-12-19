@@ -4,6 +4,8 @@ import type { LatLng } from '../domain/rules';
 import { taskLabel } from '../domain/rules';
 import { cellCovers, searchGrid } from '../map/geo';
 import { zoneCover } from '../domain/brief';
+import type { CoverCell } from '../algo/coverage';
+import { cellStateLabel } from '../algo/coverage';
 import type { InterestPoint, LastSeen, Member, Waypoint, Zone } from './types';
 
 const tone: Record<string, string> = {
@@ -43,6 +45,16 @@ type MapCanvasProps = {
   onBase?: (base: 'map' | 'sat') => void;
   onFullscreen?: () => void;
   onZoom?: (zoom: number) => void;
+  cells?: CoverCell[];
+};
+
+const cellTone: Record<string, string> = {
+  unsearched: '#8a8175',
+  in_progress: '#c9842a',
+  photographed: '#3d6b8a',
+  reviewing: '#6b5b95',
+  confirmed: '#2f6b4f',
+  recheck: '#a33b32',
 };
 
 export default function MapCanvas({
@@ -72,6 +84,7 @@ export default function MapCanvas({
   onBase,
   onFullscreen,
   onZoom,
+  cells = [],
 }: MapCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -168,7 +181,7 @@ export default function MapCanvas({
         fillOpacity: selected ? 0.22 : 0.12,
       });
       const coverLabel = bare ? '미수색' : `수색 ${Math.round((cover.seen / Math.max(cover.total, 1)) * 100)}%`;
-      polygon.bindTooltip(`${zone.label} · ${taskLabel[zone.taskStatus]} · ${coverLabel}`, { permanent: true, direction: 'center', className: 'zone-label' });
+      polygon.bindTooltip(`${zone.label} · ${taskLabel[zone.taskStatus]} · ${coverLabel}`, { permanent: window.innerWidth >= 700, direction: 'center', className: 'zone-label' });
       polygon.on('click', (event) => {
         if (pickRef.current) return;
         L.DomEvent.stopPropagation(event);
@@ -201,6 +214,14 @@ export default function MapCanvas({
       map.fitBounds(bounds, { padding: [56, 56], maxZoom: 19 });
       fitted.current = true;
     }
+    cells.forEach((cell) => {
+      L.rectangle([[cell.south, cell.west], [cell.north, cell.east]], {
+        color: cellTone[cell.state] ?? '#8a8175',
+        weight: 1,
+        fillColor: cellTone[cell.state] ?? '#8a8175',
+        fillOpacity: cell.state === 'unsearched' ? 0.08 : 0.28,
+      }).bindTooltip(`${cellStateLabel[cell.state]} · ${cell.id}`, { sticky: true }).addTo(layer);
+    });
     if (draft.length) {
       const shape = draft.length >= 3
         ? L.polygon(draft.map((point) => [point.lat, point.lng] as [number, number]), { color: '#191f28', weight: 2, fillOpacity: 0.08 })
@@ -234,22 +255,32 @@ export default function MapCanvas({
         .bindTooltip('최종 목격', { permanent: true, direction: 'top', className: 'zone-label' })
         .addTo(layer);
     }
-    if (waypoints.length > 1) {
-      L.polyline(waypoints.map((point) => [point.lat, point.lng] as [number, number]), {
-        color: '#191f28', weight: 3, opacity: 0.8,
-      }).addTo(layer);
-    }
-    waypoints.forEach((point, index) => {
-      const done = point.step === 'confirmed';
-      const current = point.step === 'enroute' || point.step === 'arrived' || point.step === 'shot';
-      L.circleMarker([point.lat, point.lng], {
-        radius: 8,
-        color: '#fff',
-        weight: 2,
-        fillColor: done ? '#03b26c' : current ? '#3182f6' : '#8b95a1',
-        fillOpacity: 1,
-      }).bindTooltip(`${index + 1} ${point.label}`, { permanent: true, direction: 'top', className: 'zone-label' }).addTo(layer);
+    const grouped = new Map<string, typeof waypoints>();
+    waypoints.forEach((point) => {
+      const key = point.assigneeId || 'all';
+      grouped.set(key, [...(grouped.get(key) ?? []), point]);
     });
+    grouped.forEach((list) => {
+      const ordered = [...list].sort((a, b) => a.order - b.order);
+      if (ordered.length > 1) {
+        L.polyline(ordered.map((point) => [point.lat, point.lng] as [number, number]), {
+          color: '#3d342c', weight: 2, opacity: 0.7,
+        }).addTo(layer);
+      }
+    });
+    if (waypoints.length <= 40) {
+      waypoints.forEach((point, index) => {
+        const done = point.step === 'confirmed';
+        const current = point.step === 'enroute' || point.step === 'arrived' || point.step === 'shot';
+        L.circleMarker([point.lat, point.lng], {
+          radius: 8,
+          color: '#fff',
+          weight: 2,
+          fillColor: done ? '#2f6b4f' : current ? '#8a4b2f' : '#8b95a1',
+          fillOpacity: 1,
+        }).bindTooltip(`${index + 1} ${point.label}`, { permanent: true, direction: 'top', className: 'zone-label' }).addTo(layer);
+      });
+    }
     members.forEach((member) => {
       if (member.trail.length > 1) {
         L.polyline(member.trail.map((point) => [point.lat, point.lng] as [number, number]), {
@@ -276,7 +307,7 @@ export default function MapCanvas({
       });
       marker.addTo(layer);
     });
-  }, [zones, points, members, waypoints, lastSeen, draft, selectedZoneId, selfId, gridMeters]);
+  }, [zones, points, members, waypoints, lastSeen, draft, selectedZoneId, selfId, gridMeters, cells]);
 
   useEffect(() => {
     if (!focus) return;

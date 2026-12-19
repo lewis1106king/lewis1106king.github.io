@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { defaultLook, type Look } from '../lib/look';
 import { applyLook, loadLook, saveLook } from '../lib/look-store';
 
-const accents = ['#1d4ed8', '#0f766e', '#9a3412', '#7c3aed', '#be123c'];
+const accents = ['#8a4b2f', '#2f5d50', '#3d4f63', '#7a3e2e', '#5c4a32'];
 
 export function useLook(): Look {
   const [look, setLook] = useState<Look>(defaultLook);

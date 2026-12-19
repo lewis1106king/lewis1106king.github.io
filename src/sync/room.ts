@@ -29,6 +29,8 @@ export class LiveRoom {
   data: MissionData | null = null;
   live = false;
   closed = false;
+  lastRxAt = 0;
+  phase: 'connecting' | 'live' | 'delayed' | 'offline' | 'reconnecting' = 'connecting';
   private readonly mqtt: MqttClient;
   private readonly images = new Map<string, string>();
   private readonly sentPhotos = new Set<string>();
@@ -128,6 +130,7 @@ export class LiveRoom {
   }
 
   private onMqtt(topic: string, payload: Uint8Array): void {
+    this.lastRxAt = Date.now();
     const text = decoder.decode(payload);
     if (topic.endsWith('/sig')) {
       this.signalers.forEach((listener) => listener(text));
@@ -189,9 +192,17 @@ export class LiveRoom {
     }
   }
 
+  refreshPhase(): void {
+    this.refreshLive();
+  }
+
   private refreshLive(): void {
-    if (this.mqtt.ready === this.live) return;
+    const age = this.lastRxAt ? Date.now() - this.lastRxAt : Number.POSITIVE_INFINITY;
     this.live = this.mqtt.ready;
+    if (!this.mqtt.ready && this.mqtt.attemptCount > 0) this.phase = 'reconnecting';
+    else if (!this.mqtt.ready) this.phase = this.data ? 'offline' : 'connecting';
+    else if (age > 20_000) this.phase = 'delayed';
+    else this.phase = 'live';
     this.emit();
   }
 

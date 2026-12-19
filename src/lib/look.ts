@@ -13,7 +13,7 @@ export type Look = {
 
 export const defaultLook: Look = {
   night: false,
-  accent: '#1d4ed8',
+  accent: '#8a4b2f',
   radius: 10,
   type: 16,
   search: true,

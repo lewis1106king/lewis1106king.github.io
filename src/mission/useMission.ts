@@ -12,14 +12,23 @@ export function useMission(code: string, selfId: string) {
   const [data, setData] = useState<MissionData | null>(null);
   const [error, setError] = useState('');
   const [live, setLive] = useState(false);
+  const [phase, setPhase] = useState<'connecting' | 'live' | 'delayed' | 'offline' | 'reconnecting'>('connecting');
+  const [lastRxAt, setLastRxAt] = useState(0);
 
   useEffect(() => {
     const room = openRoom(code);
     const stop = room.subscribe((next, isLive) => {
       setData(next);
       setLive(isLive);
+      setPhase(room.phase);
+      setLastRxAt(room.lastRxAt);
       if (next) setError('');
     });
+    const beat = window.setInterval(() => {
+      setPhase(room.phase);
+      setLastRxAt(room.lastRxAt);
+      room.refreshPhase();
+    }, 2000);
     let cancel = false;
     void room.whenReady().then(() => room.waitForData(5000)).then(() => {
       if (!cancel && !room.data) setError('이 코드를 찾지 못했어요.');
@@ -27,6 +36,7 @@ export function useMission(code: string, selfId: string) {
     return () => {
       cancel = true;
       stop();
+      window.clearInterval(beat);
     };
   }, [code]);
 
@@ -60,6 +70,8 @@ export function useMission(code: string, selfId: string) {
     data,
     error,
     live,
+    phase,
+    lastRxAt,
     self,
     createZone: (label: string, path: LatLng[]) => change((current) => addZone(current, selfId, label, path)),
     completeZone: (zoneId: string) => change((current) => completeZone(current, zoneId)),

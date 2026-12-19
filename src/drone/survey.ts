@@ -93,7 +93,7 @@ export function placeCraft(data: MissionData, selfId: string, point: LatLng): Mi
       lng: point.lng,
       alt: member.alt ?? 30,
       droneStatus: 'flying',
-      battery: member.battery !== null && member.battery <= 15 ? member.battery : 76,
+      battery: member.battery,
       updatedAt: new Date().toISOString(),
     } : member),
   };

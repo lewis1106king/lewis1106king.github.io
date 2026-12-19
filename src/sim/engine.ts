@@ -1,0 +1,465 @@
+import { movedMeters, type LatLng } from '../domain/rules';
+import { assignMany, assignTask, type AssignDrone, type AssignPolicy, type AssignResult, type AssignTask } from '../algo/assign';
+import { DEFAULT_CAMERA, type CameraModel } from '../algo/camera';
+import {
+  buildCoverageGrid,
+  markFootprint,
+  markUnfinishedForResearch,
+  progressOf,
+  unfinishedCells,
+  type CoverCell,
+  type ProgressSplit,
+} from '../algo/coverage';
+import { airframeOf, batteryAfter, energyWh, type Airframe } from '../algo/energy';
+import { headingDeg, lerp, pathLengthM } from '../algo/geo';
+import { coveragePath } from '../algo/lawnmower';
+import { partitionPolygon, type Partition } from '../algo/partition';
+import { mulberry32, randRange } from '../algo/rng';
+import { collectAlerts, type SafetyAlert } from '../algo/safety';
+
+export type SimDrone = {
+  id: string;
+  callsign: string;
+  airframe: Airframe;
+  lat: number;
+  lng: number;
+  alt: number;
+  heading: number;
+  speed: number;
+  battery: number;
+  cruiseMps: number;
+  linkQuality: number;
+  fault: boolean;
+  lost: boolean;
+  gpsNoiseM: number;
+  commsDelayMs: number;
+  lastHeardMs: number;
+  trail: LatLng[];
+  path: LatLng[];
+  pathIndex: number;
+  partitionId: string | null;
+  distanceM: number;
+  flying: boolean;
+};
+
+export type SimEvent = {
+  t: number;
+  kind: string;
+  message: string;
+  droneId?: string;
+};
+
+export type SimConfig = {
+  seed: number;
+  droneCount: number;
+  area: LatLng[];
+  home: LatLng;
+  altitudeM: number;
+  camera: CameraModel;
+  policy: AssignPolicy;
+  speedScale: number;
+  gpsNoiseM: number;
+  commsDelayMs: number;
+  failAtS: number | null;
+  failDroneIndex: number;
+  failKind: 'lost' | 'battery' | 'fault' | null;
+  heartbeatTimeoutS: number;
+  dt: number;
+  maxTimeS: number;
+  airframes?: Airframe[];
+  batteries?: number[];
+  speeds?: number[];
+};
+
+export type SimSnapshot = {
+  t: number;
+  drones: SimDrone[];
+  partitions: Partition[];
+  cells: CoverCell[];
+  progress: ProgressSplit;
+  alerts: SafetyAlert[];
+  events: SimEvent[];
+  lastAssign: AssignResult[];
+  detectAt: number | null;
+  reassignAt: number | null;
+  recoverAt: number | null;
+  done: boolean;
+};
+
+const CALLSIGNS = ['가', '나', '다', '라', '마', '바', '사', '아', '자', '차'];
+
+export function defaultArea(): LatLng[] {
+  return [
+    { lat: 37.5000, lng: 127.0000 },
+    { lat: 37.5000, lng: 127.0060 },
+    { lat: 37.5042, lng: 127.0060 },
+    { lat: 37.5042, lng: 127.0000 },
+  ];
+}
+
+export function defaultConfig(partial: Partial<SimConfig> = {}): SimConfig {
+  return {
+    seed: 20261219,
+    droneCount: 3,
+    area: defaultArea(),
+    home: { lat: 37.4994, lng: 127.0030 },
+    altitudeM: 40,
+    camera: DEFAULT_CAMERA,
+    policy: 'weighted',
+    speedScale: 1,
+    gpsNoiseM: 0,
+    commsDelayMs: 0,
+    failAtS: 180,
+    failDroneIndex: 0,
+    failKind: 'lost',
+    heartbeatTimeoutS: 4,
+    dt: 0.5,
+    maxTimeS: 900,
+    ...partial,
+  };
+}
+
+function noisy(point: LatLng, noiseM: number, rng: () => number): LatLng {
+  if (noiseM <= 0) return point;
+  const dLat = ((rng() * 2 - 1) * noiseM) / 111_320;
+  const dLng = ((rng() * 2 - 1) * noiseM) / (111_320 * Math.cos((point.lat * Math.PI) / 180) || 1);
+  return { lat: point.lat + dLat, lng: point.lng + dLng };
+}
+
+function remainingPathM(drone: SimDrone): number {
+  if (drone.pathIndex >= drone.path.length) return 0;
+  return pathLengthM([{ lat: drone.lat, lng: drone.lng }, ...drone.path.slice(drone.pathIndex)]);
+}
+
+export class SearchSim {
+  readonly config: SimConfig;
+  t = 0;
+  drones: SimDrone[] = [];
+  partitions: Partition[] = [];
+  cells: CoverCell[] = [];
+  events: SimEvent[] = [];
+  lastAssign: AssignResult[] = [];
+  detectAt: number | null = null;
+  reassignAt: number | null = null;
+  recoverAt: number | null = null;
+  photoAtReassign = 0;
+  failInjected = false;
+  paused = false;
+  private rng: () => number;
+  private pendingHeard: Array<{ at: number; droneId: string }> = [];
+
+  constructor(config: SimConfig) {
+    this.config = config;
+    this.rng = mulberry32(config.seed);
+    this.reset();
+  }
+
+  reset(): void {
+    this.rng = mulberry32(this.config.seed);
+    this.t = 0;
+    this.events = [];
+    this.lastAssign = [];
+    this.detectAt = null;
+    this.reassignAt = null;
+    this.recoverAt = null;
+    this.photoAtReassign = 0;
+    this.failInjected = false;
+    this.paused = false;
+    this.pendingHeard = [];
+    this.partitions = partitionPolygon(this.config.area, this.config.droneCount);
+    const cellM = Math.max(12, coveragePath(this.config.area, this.config.altitudeM, this.config.camera).spacingM);
+    this.cells = buildCoverageGrid(this.config.area, cellM);
+    this.drones = Array.from({ length: this.config.droneCount }, (_, index) => {
+      const airframe = this.config.airframes?.[index] ?? 'multicopter';
+      const spec = airframeOf(airframe);
+      const cruise = this.config.speeds?.[index] ?? spec.cruiseMps;
+      const battery = this.config.batteries?.[index] ?? 92 - index * 2;
+      const offset = (index - (this.config.droneCount - 1) / 2) * 0.00012;
+      return {
+        id: `D${index + 1}`,
+        callsign: CALLSIGNS[index] ?? `D${index + 1}`,
+        airframe,
+        lat: this.config.home.lat,
+        lng: this.config.home.lng + offset,
+        alt: 0,
+        heading: 0,
+        speed: 0,
+        battery,
+        cruiseMps: cruise,
+        linkQuality: 0.92,
+        fault: false,
+        lost: false,
+        gpsNoiseM: this.config.gpsNoiseM,
+        commsDelayMs: this.config.commsDelayMs,
+        lastHeardMs: 0,
+        trail: [{ lat: this.config.home.lat, lng: this.config.home.lng + offset }],
+        path: [],
+        pathIndex: 0,
+        partitionId: null,
+        distanceM: 0,
+        flying: false,
+      };
+    });
+    this.planAndAssign();
+    this.log('plan', `시드 ${this.config.seed} · 드론 ${this.config.droneCount}대 · ${this.config.policy === 'weighted' ? '가중치' : '최근접'} 배정`);
+  }
+
+  snapshot(): SimSnapshot {
+    return {
+      t: this.t,
+      drones: this.drones.map((drone) => ({ ...drone, trail: [...drone.trail], path: [...drone.path] })),
+      partitions: this.partitions,
+      cells: this.cells,
+      progress: this.progress(),
+      alerts: this.alerts(),
+      events: this.events,
+      lastAssign: this.lastAssign,
+      detectAt: this.detectAt,
+      reassignAt: this.reassignAt,
+      recoverAt: this.recoverAt,
+      done: this.isDone(),
+    };
+  }
+
+  progress(): ProgressSplit {
+    const totalWp = this.drones.reduce((sum, drone) => sum + drone.path.length, 0);
+    const doneWp = this.drones.reduce((sum, drone) => sum + Math.min(drone.pathIndex, drone.path.length), 0);
+    return progressOf(this.cells, doneWp, totalWp);
+  }
+
+  alerts(): SafetyAlert[] {
+    return collectAlerts(
+      this.drones.map((drone) => ({
+        id: drone.id,
+        lat: drone.lat,
+        lng: drone.lng,
+        alt: drone.alt,
+        battery: drone.battery,
+        accuracy: drone.gpsNoiseM || 4,
+        lastHeardMs: drone.lastHeardMs * 1000,
+        lost: drone.lost,
+      })),
+      { keepIn: this.config.area, noFly: [] },
+      this.t * 1000,
+      this.config.heartbeatTimeoutS * 1000,
+      25,
+    );
+  }
+
+  isDone(): boolean {
+    const unfinished = unfinishedCells(this.cells);
+    const flying = this.drones.some((drone) => drone.flying && !drone.lost && !drone.fault);
+    return unfinished.length === 0 || (!flying && this.t > 2) || this.t >= this.config.maxTimeS;
+  }
+
+  inject(kind: 'lost' | 'battery' | 'fault', droneId: string): void {
+    const drone = this.drones.find((item) => item.id === droneId);
+    if (!drone) return;
+    if (kind === 'lost') {
+      drone.lost = true;
+      drone.linkQuality = 0;
+      drone.flying = false;
+    } else if (kind === 'battery') {
+      drone.battery = 12;
+    } else {
+      drone.fault = true;
+      drone.flying = false;
+    }
+    this.cells = markUnfinishedForResearch(this.cells, drone.id);
+    this.failInjected = true;
+    this.log('fail', `${drone.callsign} ${kind === 'lost' ? '통신 두절' : kind === 'battery' ? '배터리 부족' : '기체 고장'}`, drone.id);
+  }
+
+  step(): SimSnapshot {
+    if (this.paused || this.isDone()) return this.snapshot();
+    const dt = this.config.dt * this.config.speedScale;
+    this.t += this.config.dt;
+    this.flushHeard();
+    if (!this.failInjected && this.config.failAtS !== null && this.config.failKind && this.t >= this.config.failAtS) {
+      const target = this.drones[this.config.failDroneIndex] ?? this.drones[0];
+      if (target) this.inject(this.config.failKind, target.id);
+      this.failInjected = true;
+    }
+    this.detectFailures();
+    for (const drone of this.drones) this.advance(drone, dt);
+    this.markCoverage();
+    if (this.reassignAt !== null && this.recoverAt === null && this.progress().photo > this.photoAtReassign + 0.005) {
+      this.recoverAt = this.t;
+    }
+    return this.snapshot();
+  }
+
+  run(): SimSnapshot {
+    while (!this.isDone()) this.step();
+    return this.snapshot();
+  }
+
+  private planAndAssign(): void {
+    const tasks: AssignTask[] = this.partitions.map((part) => ({
+      id: part.id,
+      path: part.path,
+      priority: 0.7,
+      remainingM: coveragePath(part.path, this.config.altitudeM, this.config.camera).lengthM,
+    }));
+    const fleet = this.drones.map((drone) => this.asAssign(drone));
+    this.lastAssign = assignMany(tasks, fleet, this.config.policy);
+    for (const result of this.lastAssign) {
+      const drone = this.drones.find((item) => item.id === result.droneId);
+      const part = this.partitions.find((item) => item.id === result.taskId);
+      if (!drone || !part) continue;
+      const plan = coveragePath(part.path, this.config.altitudeM, this.config.camera);
+      drone.partitionId = part.id;
+      drone.path = plan.waypoints;
+      drone.pathIndex = 0;
+      drone.flying = plan.waypoints.length > 0;
+      drone.alt = this.config.altitudeM;
+    }
+  }
+
+  private asAssign(drone: SimDrone): AssignDrone {
+    return {
+      id: drone.id,
+      lat: drone.lat,
+      lng: drone.lng,
+      battery: drone.battery,
+      speedMps: drone.cruiseMps,
+      linkQuality: drone.lost ? 0 : drone.linkQuality,
+      fault: drone.fault,
+      lost: drone.lost,
+      missionProgress: drone.path.length ? drone.pathIndex / drone.path.length : 0,
+      spec: airframeOf(drone.airframe),
+      home: this.config.home,
+    };
+  }
+
+  private detectFailures(): void {
+    for (const drone of this.drones) {
+      const stale = this.t - drone.lastHeardMs > this.config.heartbeatTimeoutS;
+      const low = drone.battery <= 15;
+      if (!drone.lost && stale) {
+        drone.lost = true;
+        drone.flying = false;
+      }
+      if ((drone.lost || drone.fault || low) && this.failInjected && this.detectAt === null) {
+        this.detectAt = this.t;
+        this.log('detect', `${drone.callsign} 이상 감지`, drone.id);
+        this.reassignFrom(drone);
+      } else if ((drone.lost || drone.fault || low) && drone.partitionId) {
+        this.reassignFrom(drone);
+      }
+    }
+  }
+
+  private reassignFrom(drone: SimDrone): void {
+    if (!drone.partitionId) return;
+    const part = this.partitions.find((item) => item.id === drone.partitionId);
+    drone.partitionId = null;
+    drone.path = [];
+    drone.flying = false;
+    if (!part) return;
+    const leftover = unfinishedCells(this.cells);
+    if (!leftover.length) return;
+    const task: AssignTask = {
+      id: part.id,
+      path: part.path,
+      priority: 1,
+      remainingM: coveragePath(part.path, this.config.altitudeM, this.config.camera).lengthM * (leftover.length / Math.max(1, this.cells.length)),
+    };
+    const fleet = this.drones.filter((item) => item.id !== drone.id).map((item) => this.asAssign(item));
+    const result = assignTask(task, fleet, this.config.policy);
+    this.lastAssign = [...this.lastAssign.filter((item) => item.taskId !== part.id), result];
+    const winner = this.drones.find((item) => item.id === result.droneId);
+    if (!winner) {
+      this.log('reassign-fail', `${part.id} 재배정 가능한 기체 없음`);
+      return;
+    }
+    const plan = coveragePath(part.path, this.config.altitudeM, this.config.camera);
+    const start = winner.pathIndex;
+    winner.path = [...winner.path.slice(start), ...plan.waypoints];
+    winner.pathIndex = 0;
+    winner.flying = true;
+    winner.partitionId = winner.partitionId ?? part.id;
+    if (this.reassignAt === null) {
+      this.reassignAt = this.t;
+      this.photoAtReassign = this.progress().photo;
+    }
+    const why = result.ranking.find((item) => item.droneId === winner.id)?.reasons.join(', ') ?? '';
+    this.log('reassign', `${part.id} → ${winner.callsign}. ${why}`, winner.id);
+  }
+
+  private advance(drone: SimDrone, dt: number): void {
+    if (drone.lost || drone.fault || !drone.flying) {
+      drone.speed = 0;
+      return;
+    }
+    if (drone.battery <= 8) {
+      drone.flying = false;
+      drone.speed = 0;
+      this.log('battery', `${drone.callsign} 배터리 고갈`, drone.id);
+      return;
+    }
+    const target = drone.path[drone.pathIndex];
+    if (!target) {
+      drone.flying = false;
+      drone.speed = 0;
+      drone.alt = 0;
+      return;
+    }
+    const here = { lat: drone.lat, lng: drone.lng };
+    const gap = movedMeters(here, target);
+    const step = drone.cruiseMps * dt;
+    drone.heading = headingDeg(here, target);
+    if (gap <= Math.max(step, 3)) {
+      drone.lat = target.lat;
+      drone.lng = target.lng;
+      drone.pathIndex += 1;
+      drone.speed = drone.cruiseMps;
+    } else {
+      const next = lerp(here, target, step / gap);
+      const seen = noisy(next, drone.gpsNoiseM, this.rng);
+      drone.lat = seen.lat;
+      drone.lng = seen.lng;
+      drone.speed = drone.cruiseMps;
+    }
+    const moved = movedMeters(here, { lat: drone.lat, lng: drone.lng });
+    drone.distanceM += moved;
+    const used = energyWh(moved, drone.cruiseMps, airframeOf(drone.airframe), dt * 0.15);
+    drone.battery = batteryAfter(drone.battery, used, airframeOf(drone.airframe));
+    drone.trail = [...drone.trail, { lat: drone.lat, lng: drone.lng }].slice(-400);
+    const hearAt = this.t + drone.commsDelayMs / 1000;
+    this.pendingHeard.push({ at: hearAt, droneId: drone.id });
+    if (drone.commsDelayMs <= 0) drone.lastHeardMs = this.t;
+    drone.linkQuality = drone.lost ? 0 : Math.max(0.25, 0.95 - drone.commsDelayMs / 4000 - randRange(this.rng, 0, 0.04));
+  }
+
+  private flushHeard(): void {
+    const ready = this.pendingHeard.filter((item) => item.at <= this.t);
+    this.pendingHeard = this.pendingHeard.filter((item) => item.at > this.t);
+    for (const item of ready) {
+      const drone = this.drones.find((entry) => entry.id === item.droneId);
+      if (drone && !drone.lost) drone.lastHeardMs = this.t;
+    }
+  }
+
+  private markCoverage(): void {
+    for (const drone of this.drones) {
+      if (drone.lost || drone.fault || drone.alt < 8) continue;
+      this.cells = markFootprint(
+        this.cells,
+        { lat: drone.lat, lng: drone.lng },
+        drone.alt,
+        this.config.camera,
+        drone.id,
+        drone.flying,
+      );
+    }
+  }
+
+  private log(kind: string, message: string, droneId?: string): void {
+    this.events.push({ t: this.t, kind, message, droneId });
+  }
+}
+
+export function runSearch(config: SimConfig): SimSnapshot {
+  return new SearchSim(config).run();
+}

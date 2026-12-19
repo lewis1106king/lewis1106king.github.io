@@ -1,0 +1,225 @@
+{
+  "seed": 20261219,
+  "generatedAt": "2026-12-19T05:02:22.056Z",
+  "command": "pnpm bench",
+  "failAtS": 180,
+  "failKind": "lost",
+  "rows": [
+    {
+      "droneCount": 1,
+      "nearest": {
+        "policy": "nearest",
+        "droneCount": 1,
+        "seed": 20261219,
+        "searchTimeS": 180,
+        "completion": 0.16666666666666666,
+        "overlapRatio": 0,
+        "distanceByDroneM": [
+          1416.7380587306939
+        ],
+        "batteryUsedPct": [
+          7.722398420049572
+        ],
+        "detectS": 180,
+        "reassignS": null,
+        "recoverS": null,
+        "success": false
+      },
+      "weighted": {
+        "policy": "weighted",
+        "droneCount": 1,
+        "seed": 20261219,
+        "searchTimeS": 180,
+        "completion": 0.16666666666666666,
+        "overlapRatio": 0,
+        "distanceByDroneM": [
+          1416.7380587306939
+        ],
+        "batteryUsedPct": [
+          7.722398420049572
+        ],
+        "detectS": 180,
+        "reassignS": null,
+        "recoverS": null,
+        "success": false
+      }
+    },
+    {
+      "droneCount": 3,
+      "nearest": {
+        "policy": "nearest",
+        "droneCount": 3,
+        "seed": 20261219,
+        "searchTimeS": 775,
+        "completion": 1,
+        "overlapRatio": 0.23214285714285715,
+        "distanceByDroneM": [
+          1377.7388111262273,
+          5882.772773020574,
+          2785.121071647526
+        ],
+        "batteryUsedPct": [
+          7.5418463478065405,
+          32.258207282502745,
+          15.259819776145903
+        ],
+        "detectS": 180,
+        "reassignS": 0,
+        "recoverS": 0.5,
+        "success": true
+      },
+      "weighted": {
+        "policy": "weighted",
+        "droneCount": 3,
+        "seed": 20261219,
+        "searchTimeS": 775,
+        "completion": 1,
+        "overlapRatio": 0.23214285714285715,
+        "distanceByDroneM": [
+          1377.7388111262273,
+          5882.772773020574,
+          2785.121071647526
+        ],
+        "batteryUsedPct": [
+          7.5418463478065405,
+          32.258207282502745,
+          15.259819776145903
+        ],
+        "detectS": 180,
+        "reassignS": 0,
+        "recoverS": 0.5,
+        "success": true
+      }
+    },
+    {
+      "droneCount": 5,
+      "nearest": {
+        "policy": "nearest",
+        "droneCount": 5,
+        "seed": 20261219,
+        "searchTimeS": 839,
+        "completion": 0.7976190476190477,
+        "overlapRatio": 0.6119402985074627,
+        "distanceByDroneM": [
+          1395.366142381882,
+          0,
+          6439.99127178846,
+          0,
+          1929.1876347513078
+        ],
+        "batteryUsedPct": [
+          7.623454362879059,
+          0,
+          35.249496628650284,
+          0,
+          10.567998309033939
+        ],
+        "detectS": 180,
+        "reassignS": 0,
+        "recoverS": 0,
+        "success": false
+      },
+      "weighted": {
+        "policy": "weighted",
+        "droneCount": 5,
+        "seed": 20261219,
+        "searchTimeS": 531.5,
+        "completion": 1,
+        "overlapRatio": 0.5416666666666666,
+        "distanceByDroneM": [
+          1379.09695093622,
+          4125.545425687187,
+          1873.471042457585,
+          1880.2058316797065,
+          4116.471045472761
+        ],
+        "batteryUsedPct": [
+          7.548134032112216,
+          22.544654748552034,
+          10.26144001137773,
+          10.3120640355542,
+          22.502643729040507
+        ],
+        "detectS": 180,
+        "reassignS": 0,
+        "recoverS": 1.5,
+        "success": true
+      }
+    },
+    {
+      "droneCount": 10,
+      "nearest": {
+        "policy": "nearest",
+        "droneCount": 10,
+        "seed": 20261219,
+        "searchTimeS": 772.5,
+        "completion": 0.5773809523809523,
+        "overlapRatio": 0.3711340206185567,
+        "distanceByDroneM": [
+          1223.1788514262084,
+          0,
+          5980.670735714344,
+          0,
+          0,
+          0,
+          0,
+          1217.3700603182203,
+          0,
+          1302.1788228255086
+        ],
+        "batteryUsedPct": [
+          6.690179867713809,
+          0,
+          32.66930896164036,
+          0,
+          0,
+          0,
+          0,
+          6.6600465755472555,
+          0,
+          7.149901957525529
+        ],
+        "detectS": 180,
+        "reassignS": 0,
+        "recoverS": 6.5,
+        "success": false
+      },
+      "weighted": {
+        "policy": "weighted",
+        "droneCount": 10,
+        "seed": 20261219,
+        "searchTimeS": 1200,
+        "completion": 0.9285714285714286,
+        "overlapRatio": 0.8461538461538461,
+        "distanceByDroneM": [
+          1218.2988792930494,
+          1308.0028924735766,
+          1272.9600273216856,
+          1208.6313965787908,
+          1198.003914178094,
+          9217.471058893127,
+          1243.7740474822322,
+          0,
+          1313.4866943555264,
+          1253.80543538414
+        ],
+        "batteryUsedPct": [
+          6.677309626356745,
+          7.16390227997033,
+          6.946574200563347,
+          6.635793502679462,
+          6.547703306380086,
+          50.42856971709798,
+          6.795250219825149,
+          0,
+          7.189290251646142,
+          6.857895534185758
+        ],
+        "detectS": 180,
+        "reassignS": 0,
+        "recoverS": 0.5,
+        "success": true
+      }
+    }
+  ]
+}
