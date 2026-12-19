@@ -9,6 +9,7 @@
     "test": "node scripts/test-workflow.mjs",
     "bench": "node scripts/benchmark.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:v2": "tsc --noEmit && VITE_BASE=/v2/ vite build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {

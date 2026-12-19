@@ -1,6 +1,6 @@
 # 팀 S? 다중 드론 수색 관제
 
-학교 Maker Day용 GitHub Pages 정적 웹입니다. 라이브 사이트는 `main`에 남아 있고, 이 문서가 설명하는 관제 개선은 별도 브랜치/PR에서 검토합니다.
+학교 Maker Day용 GitHub Pages 정적 웹입니다. 발표용 기존 사이트는 `https://lewis1106king.github.io/` 루트에 그대로 두고, 이 개선본은 `https://lewis1106king.github.io/v2/` 에서 제공합니다.
 
 ## 실행
 
