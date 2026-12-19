@@ -240,6 +240,14 @@ export function addMark(data: MissionData, selfId: string, kind: PointKind, poin
   };
 }
 
+export function restoreZonePath(data: MissionData, zoneId: string, path: LatLng[]): MissionData {
+  const stamp = now();
+  return {
+    ...data,
+    zones: data.zones.map((zone) => zone.id === zoneId ? { ...zone, path, updatedAt: stamp } : zone),
+  };
+}
+
 export function moveVertex(data: MissionData, zoneId: string, index: number, point: LatLng): MissionData {
   const stamp = now();
   return {

@@ -61,8 +61,8 @@ function clipHorizontal(path: LatLng[], south: number, north: number): LatLng[] 
 }
 
 /** Split a polygon into N strips along the longer axis. Empty clips are dropped. */
-export function partitionPolygon(path: LatLng[], parts: number): Partition[] {
-  const count = Math.max(1, Math.min(16, Math.floor(parts)));
+export function partitionPolygon(path: LatLng[], parts: number, minStripM = 0): Partition[] {
+  let count = Math.max(1, Math.min(16, Math.floor(parts)));
   if (path.length < 3) return [];
   if (count === 1) {
     const center = centroid(path);
@@ -75,6 +75,13 @@ export function partitionPolygon(path: LatLng[], parts: number): Partition[] {
   const width = toXY(origin, { lat: box.south, lng: box.east }).x;
   const height = toXY(origin, { lat: box.north, lng: box.west }).y;
   const vertical = width >= height;
+  const spanM = vertical ? width : height;
+  if (minStripM > 0) count = Math.max(1, Math.min(count, Math.floor(spanM / minStripM) || 1));
+  if (count === 1) {
+    const only = centroid(path);
+    if (!only) return [];
+    return [{ id: 'p0', index: 0, path, areaM2: ringAreaM2(path), center: only }];
+  }
   const partitions: Partition[] = [];
   for (let index = 0; index < count; index += 1) {
     const clipped = vertical

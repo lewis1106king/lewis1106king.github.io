@@ -7,6 +7,7 @@ import { defaultArea, defaultConfig, SearchSim, type SimSnapshot } from '../sim/
 import type { Member, Zone } from '../mission/types';
 import OpsWorkspace, { dash } from '../ops/OpsWorkspace';
 import { ASSIGN_WEIGHTS } from '../algo/assign';
+import { reconcileAlerts, type AlertRecord } from '../algo/alert-log';
 
 export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
   const [count, setCount] = useState(3);
@@ -26,6 +27,8 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
   const [selected, setSelected] = useState('D1');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [alertLog, setAlertLog] = useState<AlertRecord[]>([]);
+  const beforeRoute = useRef<Array<{ lat: number; lng: number }>>([]);
 
   const rebuild = () => {
     const sim = new SearchSim(defaultConfig({
@@ -42,6 +45,8 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
     }));
     simRef.current = sim;
     setSnap(sim.snapshot());
+    setAlertLog([]);
+    beforeRoute.current = [];
     setRunning(false);
   };
 
@@ -53,8 +58,10 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
       const sim = simRef.current;
       if (!sim) return;
       for (let i = 0; i < speed; i += 1) sim.step();
-      setSnap(sim.snapshot());
-      if (sim.snapshot().done) setRunning(false);
+      const next = sim.snapshot();
+      setSnap(next);
+      setAlertLog((previous) => reconcileAlerts(previous, next.alerts, Date.now()));
+      if (next.done) setRunning(false);
     }, 200);
     return () => window.clearInterval(timer);
   }, [running, speed]);
@@ -167,7 +174,16 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
               <option value="fault">기체 고장</option>
             </select>
           </label>
-          <button className="press press-danger" type="button" onClick={() => { simRef.current?.inject(faultKind, faultDrone); setSnap(simRef.current?.snapshot() ?? null); }}>선택 기체에 장애 주입</button>
+          <button className="press press-danger" type="button" onClick={() => {
+            const sim = simRef.current;
+            if (!sim) return;
+            const failed = sim.drones.find((drone) => drone.id === faultDrone);
+            beforeRoute.current = failed?.path ?? [];
+            sim.inject(faultKind, faultDrone);
+            const next = sim.snapshot();
+            setSnap(next);
+            setAlertLog((previous) => reconcileAlerts(previous, next.alerts, Date.now()));
+          }}>선택 기체에 장애 주입</button>
           {visible.map((drone) => (
             <button key={drone.id} type="button" className="fleet-card" onClick={() => setSelected(drone.id)}>
               <b>{drone.callsign} · {drone.id}</b>
@@ -196,6 +212,11 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
             updatedAt: '',
           })))}
           cells={snap?.cells}
+          compare={snap?.reassignAt ? {
+            before: beforeRoute.current,
+            after: (snap.drones.find((drone) => drone.id === snap.lastAssign.at(-1)?.droneId)?.path ?? []),
+            label: '재배정',
+          } : null}
           closeUp
           showTools
           showLegend
@@ -243,7 +264,10 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
       )}
       bottom={(
         <div className="ops-pane">
-          {(snap?.alerts ?? []).map((alert) => <p key={alert.id}>{alert.level} · {alert.message}</p>)}
+          <b>진행 중 경고</b>
+          {alertLog.filter((alert) => alert.status === 'active').map((alert) => <p key={alert.id}>{alert.level} · {alert.message}</p>)}
+          <b>해결된 경고</b>
+          {alertLog.filter((alert) => alert.status === 'resolved').slice(0, 6).map((alert) => <p key={`${alert.id}-done`}>{alert.message}</p>)}
           <ol className="event-list">
             {(snap?.events ?? []).slice(-20).reverse().map((event, index) => (
               <li key={`${event.t}-${index}`}>{event.t.toFixed(1)}s · {event.message}</li>

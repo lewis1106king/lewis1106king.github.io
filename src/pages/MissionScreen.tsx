@@ -4,6 +4,8 @@ import { isValidPath, movedMeters, taskLabel, type LatLng } from '../domain/rule
 import { reportHtml } from '../domain/report';
 import { briefingText, zoneCoverFov } from '../domain/brief';
 import { collectAlerts } from '../algo/safety';
+import { reconcileAlerts, type AlertRecord } from '../algo/alert-log';
+import OpsWorkspace from '../ops/OpsWorkspace';
 import { ringAreaM2 } from '../algo/geo';
 import { explainAssign } from '../sync/handover';
 import { exportMissionCsv, exportMissionGeoJson, exportMissionJson } from '../export/mission-export';
@@ -51,6 +53,8 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
   const [tool, setTool] = useState<Tool>('zone');
   const [mark, setMark] = useState<PointKind>('person');
   const [vertex, setVertex] = useState<number | null>(null);
+  const [vertexUndo, setVertexUndo] = useState<Array<{ zoneId: string; path: LatLng[] }>>([]);
+  const [alertLog, setAlertLog] = useState<AlertRecord[]>([]);
   const [base, setBase] = useState<'map' | 'sat'>('map');
   const [focus, setFocus] = useState<{ lat: number; lng: number; zoom: number; key: number } | null>(null);
   const [locateKey, setLocateKey] = useState(0);
@@ -227,6 +231,23 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
     }).catch(() => undefined);
   }, [mission.setBattery]);
 
+  useEffect(() => {
+    if (!data) return;
+    const current = collectAlerts(data.members.map((member) => ({
+      id: member.userId,
+      lat: member.lat,
+      lng: member.lng,
+      alt: member.alt ?? null,
+      battery: member.battery,
+      accuracy: member.accuracy,
+      lastHeardMs: Date.parse(member.updatedAt) || 0,
+      lost: member.droneStatus === 'lost',
+      speed: member.speed,
+      flying: member.droneStatus === 'flying',
+    })), { keepIn: null, noFly: [] }, Date.now(), 12_000, look.battery);
+    setAlertLog((previous) => reconcileAlerts(previous, current, Date.now()));
+  }, [data, look.battery]);
+
   if (!data) {
     return (
       <main className="flow">
@@ -254,6 +275,7 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
       return;
     }
     if (tool === 'edit' && zone && vertex !== null) {
+      setVertexUndo((stack) => [...stack, { zoneId: zone.id, path: zone.path }]);
       mission.moveVertex(zone.id, vertex, next);
       setVertex(null);
       return;
@@ -309,7 +331,7 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
 
   return (
     <div
-      className="board gcs-board"
+      className="board gcs-board mission-ops"
       ref={boardRef}
       data-live={mission.live ? '1' : '0'}
       data-zones={data.zones.length}
@@ -329,6 +351,33 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
       data-legend={look.legend ? '1' : '0'}
       data-telem={look.telem ? '1' : '0'}
     >
+      <OpsWorkspace
+        status={(
+          <>
+            <button className="text-link" type="button" onClick={onBack}>코드</button>
+            <b>{data.mission.title}</b>
+            <span>{data.mission.joinCode}</span>
+            <span>경과 {Math.max(0, Math.round((Date.now() - Date.parse(data.mission.createdAt)) / 1000))}s</span>
+            <span>{link === 'sim' ? '시뮬레이션' : link === 'mavlink' ? '실제 기체 링크' : '폰 위치'}</span>
+            <span>기체 {data.members.length}</span>
+            <span>경고 {alertLog.filter((item) => item.status === 'active').length}</span>
+            <span>{phaseLabel(mission.phase)}</span>
+          </>
+        )}
+        left={(
+          <div className="ops-pane">
+            <h2>기체</h2>
+            {data.members.map((member) => (
+              <button key={member.userId} type="button" className="fleet-card" onClick={() => { setMemberId(member.userId); setPointId(null); }}>
+                <b>{member.callsign}</b>
+                <span>{member.droneStatus === 'lost' ? '통신 두절' : member.droneStatus === 'flying' ? '비행' : '대기'}</span>
+                <span>배터리 {member.battery == null ? '— 수신 없음' : `${member.battery}%`}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        map={(
+          <>
       <header className="float-bar gcs-top">
         <button className="text-link" type="button" onClick={onBack}>코드</button>
         <b>{data.mission.title} · {data.mission.joinCode}</b>
@@ -346,17 +395,6 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         }}>{look.night ? '밝은 화면' : '어두운 화면'}</button>
         <button className="text-link" type="button" onClick={() => setLookOpen(true)}>화면</button>
       </header>
-      <aside className="fleet-rail">
-        <h2>기체</h2>
-        {data.members.map((member) => (
-          <button key={member.userId} type="button" className="fleet-card" onClick={() => { setMemberId(member.userId); setPointId(null); }}>
-            <b>{member.callsign}</b>
-            <span>{member.droneStatus === 'lost' ? '통신 두절' : member.droneStatus === 'flying' ? '비행' : '대기'}</span>
-            <span>고도 {member.alt == null ? '—' : `${Math.round(member.alt)}m`} · {member.speed == null ? '—' : `${Math.round(member.speed)}m/s`}</span>
-            <span>배터리 {member.battery == null ? '— 수신 없음' : `${member.battery}%`}</span>
-          </button>
-        ))}
-      </aside>
       <PlaceBar onJump={(hit) => setFocus({ ...hit, zoom: 16, key: Date.now() })} onLocate={() => setLocateKey((value) => value + 1)} />
       <MapCanvas
         zones={data.zones}
@@ -384,9 +422,26 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         onSelectMember={(id) => { setMemberId(id); setPointId(null); setTool('zone'); }}
         onSelectPoint={(id) => { setPointId(id); setMemberId(null); }}
         onVertex={(index) => { setVertex(index); setTool('edit'); }}
+        onUndoVertex={() => {
+          const last = vertexUndo.at(-1);
+          if (!last) return;
+          mission.restoreZonePath(last.zoneId, last.path);
+          setVertexUndo((stack) => stack.slice(0, -1));
+        }}
+        canUndoVertex={vertexUndo.length > 0}
+        compare={(() => {
+          const latest = [...data.handovers].reverse().find((item) => item.status === 'approved' && item.toUser);
+          if (!latest) return null;
+          const before = (data.waypoints ?? []).filter((point) => point.assigneeId === latest.fromUser);
+          const after = (data.waypoints ?? []).filter((point) => point.assigneeId === latest.toUser);
+          return { before, after, label: data.zones.find((zoneItem) => zoneItem.id === latest.zoneId)?.label ?? '재배정' };
+        })()}
         onBase={setBase}
         onFullscreen={fullscreen}
       />
+          </>
+        )}
+        right={(
       <motion.section className="sheet" initial={{ y: 36, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 280, damping: 30 }}>
         <span className="grab" aria-hidden="true" />
         {link === 'mavlink' && look.telem ? (
@@ -455,25 +510,6 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
           </ol>
         ) : null}
         {notice && tool === 'zone' && !drone ? <p className="toast" role="status">{notice.message}</p> : null}
-        <section className="ops-bottom">
-          <b>이벤트</b>
-          <ol className="event-list">
-            {data.events.slice(0, 8).map((event) => <li key={event.id}>{event.createdAt} · {event.message}</li>)}
-          </ol>
-          {data.events.length === 0 ? <p className="muted">이벤트 없음</p> : null}
-        </section>
-        {collectAlerts(data.members.map((member) => ({
-          id: member.callsign,
-          lat: member.lat,
-          lng: member.lng,
-          alt: member.alt ?? null,
-          battery: member.battery,
-          accuracy: member.accuracy,
-          lastHeardMs: Date.parse(member.updatedAt) || 0,
-          lost: member.droneStatus === 'lost',
-        })), { keepIn: null, noFly: [] }, Date.now(), 12_000, look.battery).slice(0, 4).map((alert) => (
-          <p key={alert.id} className="telem-warn" role="status">{alert.message}</p>
-        ))}
         <p className="sub">공개 MQTT 중계는 인증·암호화된 작전망이 아닙니다. 권한은 이 브라우저에서만 구분되며 서버 RBAC가 아닙니다.</p>
         {camError ? <p className="error" role="alert">{camError}</p> : null}
         {mission.error ? <p className="error" role="alert">{mission.error}</p> : null}
@@ -596,6 +632,26 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         ) : null}
         </div>
       </motion.section>
+        )}
+        bottom={(
+          <div className="ops-pane">
+            <b>이벤트</b>
+            <ol className="event-list">
+              {data.events.slice(0, 8).map((event) => <li key={event.id}>{event.createdAt} · {event.message}</li>)}
+            </ol>
+            {data.events.length === 0 ? <p className="muted">이벤트 없음</p> : null}
+          </div>
+        )}
+        drawer={(
+          <div className="ops-pane">
+            <b>진행 중 경고</b>
+            {alertLog.filter((item) => item.status === 'active').map((alert) => <p key={alert.id} className="telem-warn">{alert.level} · {alert.message}</p>)}
+            {alertLog.every((item) => item.status !== 'active') ? <p className="muted">진행 중 경고 없음</p> : null}
+            <b>해결된 경고</b>
+            {alertLog.filter((item) => item.status === 'resolved').slice(0, 8).map((alert) => <p key={`${alert.id}-resolved`}>{alert.message}</p>)}
+          </div>
+        )}
+      />
       {lookOpen ? <LookDialog onClose={() => setLookOpen(false)} /> : null}
       {armOpen ? (
         <ArmDialog

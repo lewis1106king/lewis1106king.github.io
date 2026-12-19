@@ -6,6 +6,7 @@ import { ringAreaM2 } from './geo';
 import { coveragePath } from './lawnmower';
 import { partitionPolygon } from './partition';
 import { collectAlerts } from './safety';
+import { reconcileAlerts } from './alert-log';
 
 function fail(message: string): never {
   throw new Error(message);
@@ -23,6 +24,9 @@ if (area < 80_000 || area > 160_000) fail(`면적 계산이 비정상입니다: 
 
 const parts = partitionPolygon(square, 3);
 if (parts.length !== 3) fail(`3분할이어야 합니다: ${parts.length}`);
+const capped = partitionPolygon(square, 10, 56);
+if (capped.length >= 10) fail(`카메라 폭보다 좁은 분할을 막아야 합니다: ${capped.length}`);
+if (capped.length < 1) fail('분할이 비었습니다.');
 const partArea = parts.reduce((sum, part) => sum + part.areaM2, 0);
 if (Math.abs(partArea - area) / area > 0.08) fail('분할 면적 합이 원 면적과 크게 다릅니다.');
 
@@ -77,5 +81,10 @@ const alerts = collectAlerts(
 if (!alerts.some((item) => item.kind === 'battery')) fail('배터리 경고');
 if (!alerts.some((item) => item.kind === 'gps')) fail('GPS 경고');
 if (!alerts.some((item) => item.kind === 'comms')) fail('통신 경고');
+const first = reconcileAlerts([], alerts, 1000);
+const again = reconcileAlerts(first, alerts, 2000);
+if (again.filter((item) => item.status === 'active').length !== first.length) fail('같은 경고가 중복되면 안 됩니다.');
+const cleared = reconcileAlerts(again, [], 3000);
+if (!cleared.every((item) => item.status === 'resolved')) fail('사라진 경고는 해결로 남아야 합니다.');
 
 console.log('algo tests passed');

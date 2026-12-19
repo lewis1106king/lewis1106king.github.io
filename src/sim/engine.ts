@@ -1,6 +1,6 @@
 import { movedMeters, type LatLng } from '../domain/rules';
 import { assignMany, assignTask, type AssignDrone, type AssignPolicy, type AssignResult, type AssignTask } from '../algo/assign';
-import { DEFAULT_CAMERA, type CameraModel } from '../algo/camera';
+import { DEFAULT_CAMERA, footprintMeters, type CameraModel } from '../algo/camera';
 import {
   buildCoverageGrid,
   markFootprint,
@@ -166,7 +166,7 @@ export class SearchSim {
     this.failInjected = false;
     this.paused = false;
     this.pendingHeard = [];
-    this.partitions = partitionPolygon(this.config.area, this.config.droneCount);
+    this.partitions = partitionPolygon(this.config.area, this.config.droneCount, footprintMeters(this.config.altitudeM, this.config.camera).width);
     const cellM = Math.max(12, coveragePath(this.config.area, this.config.altitudeM, this.config.camera).spacingM);
     this.cells = buildCoverageGrid(this.config.area, cellM);
     this.drones = Array.from({ length: this.config.droneCount }, (_, index) => {

@@ -636,6 +636,16 @@ html[data-night="1"] .mode-pill.hw { background: #1d3328; color: #b7dcc6; }
 .shell-status { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 6px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
 .shell-body { min-height: 0; }
 .shell-body .board, .shell-body .gcs, .shell-body .ops { height: calc(100dvh - 84px); }
+.mission-ops { display: block; }
+.mission-ops .ops { height: 100%; }
+.mission-ops .sheet { position: static; width: auto; max-height: none; box-shadow: none; }
+.mission-ops .map-tools { top: 12px; left: 12px; }
+.mission-ops .place-bar { position: absolute; z-index: 3; }
+.mission-ops .float-bar { display: none; }
+@media (max-width: 900px) {
+  .mission-ops .ops-status { max-height: 64px; overflow: auto; }
+  .mission-ops .ops-status span, .mission-ops .ops-status b { white-space: nowrap; }
+}
 .ops { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; background: var(--bg); }
 .ops-status { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; }
 .ops-main { display: grid; min-height: 0; }

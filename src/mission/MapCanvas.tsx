@@ -48,6 +48,9 @@ type MapCanvasProps = {
   cells?: CoverCell[];
   selectedMemberId?: string | null;
   alertMemberIds?: string[];
+  onUndoVertex?: () => void;
+  canUndoVertex?: boolean;
+  compare?: { before: LatLng[]; after: LatLng[]; label: string } | null;
 };
 
 const cellTone: Record<string, string> = {
@@ -89,13 +92,18 @@ export default function MapCanvas({
   cells = [],
   selectedMemberId = null,
   alertMemberIds = [],
+  onUndoVertex,
+  canUndoVertex = false,
+  compare = null,
 }: MapCanvasProps) {
   const [layers, setLayers] = useState({ grid: true, route: true, track: true, cover: true, follow: false, numbers: false });
-  const [undoPath, setUndoPath] = useState<LatLng[] | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
+  const dynamicRef = useRef<L.LayerGroup | null>(null);
+  const markerRef = useRef<Map<string, L.Marker>>(new Map());
+  const trailRef = useRef<Map<string, L.Polyline>>(new Map());
   const streetsRef = useRef<L.TileLayer | null>(null);
   const aerialRef = useRef<L.TileLayer | null>(null);
   const fitted = useRef(false);
@@ -133,6 +141,7 @@ export default function MapCanvas({
     streetsRef.current = streets;
     aerialRef.current = aerial;
     layerRef.current = L.layerGroup().addTo(map);
+    dynamicRef.current = L.layerGroup().addTo(map);
     map.on('click', (event) => pickRef.current?.({ lat: event.latlng.lat, lng: event.latlng.lng }));
     const remember = () => {
       const center = map.getCenter();
@@ -152,6 +161,9 @@ export default function MapCanvas({
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
+      dynamicRef.current = null;
+      markerRef.current.clear();
+      trailRef.current.clear();
     };
   }, [closeUp]);
 
@@ -292,40 +304,74 @@ export default function MapCanvas({
         }).bindTooltip(`${index + 1} ${point.label}`, { permanent: true, direction: 'top', className: 'zone-label' }).addTo(layer);
       });
     }
+    if (compare?.before.length) {
+      L.polyline(compare.before.map((point) => [point.lat, point.lng] as [number, number]), { color: '#94A3B8', weight: 3, dashArray: '2 8' }).bindTooltip(`이전 · ${compare.label}`).addTo(layer);
+    }
+    if (compare?.after.length) {
+      L.polyline(compare.after.map((point) => [point.lat, point.lng] as [number, number]), { color: '#F59E0B', weight: 3 }).bindTooltip(`이후 · ${compare.label}`).addTo(layer);
+    }
+    frameRef.current?.setAttribute('data-layer-ms', String(Math.round(performance.now() - started)));
+    frameRef.current?.setAttribute('data-layer-count', String(layer.getLayers().length));
+  }, [zones, points, waypoints, lastSeen, draft, selectedZoneId, selfId, gridMeters, cells, layers, selectedMemberId, zoom, compare]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const dynamic = dynamicRef.current;
+    if (!map || !dynamic) return;
+    const started = performance.now();
+    const live = new Set<string>();
     members.forEach((member) => {
+      live.add(member.userId);
       if (layers.track && member.trail.length > 1) {
         const selected = !selectedMemberId || member.userId === selectedMemberId;
-        L.polyline(member.trail.map((point) => [point.lat, point.lng] as [number, number]), {
-          color: selected ? '#22D3EE' : '#64748b',
-          weight: selected ? 3 : 1,
-          opacity: selected ? 0.85 : 0.25,
-        }).addTo(layer);
+        const latlngs = member.trail.map((point) => [point.lat, point.lng] as [number, number]);
+        const existing = trailRef.current.get(member.userId);
+        if (existing) {
+          existing.setLatLngs(latlngs);
+          existing.setStyle({ color: selected ? '#22D3EE' : '#64748b', weight: selected ? 3 : 1, opacity: selected ? 0.85 : 0.25 });
+        } else {
+          const line = L.polyline(latlngs, { color: selected ? '#22D3EE' : '#64748b', weight: selected ? 3 : 1, opacity: selected ? 0.85 : 0.25 });
+          line.addTo(dynamic);
+          trailRef.current.set(member.userId, line);
+        }
       }
       if (member.lat === null || member.lng === null) return;
       const mine = member.userId === selfId;
       const lost = member.droneStatus === 'lost';
-      const marker = L.marker([member.lat, member.lng], {
-        icon: L.divIcon({
-          className: 'drone-pin',
-          html: `<i style="transform:rotate(${member.heading ?? 0}deg);border-bottom-color:${alertMemberIds.includes(member.userId) || lost ? '#EF4444' : selectedMemberId === member.userId || mine ? '#3B82F6' : '#94A3B8'}"></i>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 22],
-        }),
-        zIndexOffset: 400,
-      }).bindTooltip(escapeHtml(member.callsign), { permanent: false, direction: 'right', className: 'zone-label' });
-      marker.on('click', (event) => {
-        L.DomEvent.stopPropagation(event);
-        memberRef.current?.(member.userId);
+      const color = alertMemberIds.includes(member.userId) || lost ? '#EF4444' : selectedMemberId === member.userId || mine ? '#3B82F6' : '#94A3B8';
+      const icon = L.divIcon({
+        className: 'drone-pin',
+        html: `<i style="transform:rotate(${member.heading ?? 0}deg);border-bottom-color:${color}"></i>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 22],
       });
-      marker.addTo(layer);
+      const marker = markerRef.current.get(member.userId);
+      if (marker) {
+        marker.setLatLng([member.lat, member.lng]);
+        marker.setIcon(icon);
+      } else {
+        const created = L.marker([member.lat, member.lng], { icon, zIndexOffset: 400 })
+          .bindTooltip(escapeHtml(member.callsign), { permanent: false, direction: 'right', className: 'zone-label' });
+        created.on('click', (event) => {
+          L.DomEvent.stopPropagation(event);
+          memberRef.current?.(member.userId);
+        });
+        created.addTo(dynamic);
+        markerRef.current.set(member.userId, created);
+      }
     });
+    for (const [id, marker] of markerRef.current) {
+      if (!live.has(id)) {
+        marker.remove();
+        markerRef.current.delete(id);
+      }
+    }
     if (layers.follow && selectedMemberId) {
       const target = members.find((member) => member.userId === selectedMemberId);
       if (target?.lat != null && target.lng != null) map.panTo([target.lat, target.lng]);
     }
-    frameRef.current?.setAttribute('data-layer-ms', String(Math.round(performance.now() - started)));
-    frameRef.current?.setAttribute('data-layer-count', String(layer.getLayers().length));
-  }, [zones, points, members, waypoints, lastSeen, draft, selectedZoneId, selfId, gridMeters, cells, layers, selectedMemberId, alertMemberIds, zoom]);
+    frameRef.current?.setAttribute('data-dynamic-ms', String(Math.round(performance.now() - started)));
+  }, [members, layers.track, layers.follow, selectedMemberId, alertMemberIds, selfId]);
 
   useEffect(() => {
     if (!focus) return;
@@ -364,7 +410,7 @@ export default function MapCanvas({
             if (!map || !zones.length) return;
             map.fitBounds(L.latLngBounds(zones.flatMap((zone) => zone.path.map((point) => [point.lat, point.lng] as [number, number]))), { padding: [40, 40] });
           }}>임무 맞춤</button>
-          {undoPath ? <button type="button" onClick={() => setUndoPath(null)}>꼭짓점 취소 기록</button> : null}
+          {canUndoVertex ? <button type="button" onClick={() => onUndoVertex?.()}>꼭짓점 되돌리기</button> : null}
           <i className="compass" style={{ transform: `rotate(${-(heading ?? 0)}deg)` }} aria-label="나침반" />
         </div>
       ) : null}
