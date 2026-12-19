@@ -35,6 +35,7 @@ export type ProgressSplit = {
   flight: number;
   photo: number;
   search: number;
+  review: number;
   cells: number;
   photographed: number;
   confirmed: number;
@@ -135,11 +136,13 @@ export function progressOf(cells: CoverCell[], waypointsDone: number, waypointsT
   const total = cells.length;
   const photographed = cells.filter((cell) => RANK[cell.state] >= RANK.photographed && cell.state !== 'recheck').length;
   const confirmed = cells.filter((cell) => cell.state === 'confirmed').length;
+  const reviewing = cells.filter((cell) => cell.state === 'reviewing' || cell.state === 'confirmed').length;
   const overlapCells = cells.filter((cell) => cell.seenBy.length > 1).length;
   return {
     flight: waypointsTotal ? waypointsDone / waypointsTotal : 0,
     photo: total ? photographed / total : 0,
     search: total ? confirmed / total : 0,
+    review: total ? reviewing / total : 0,
     cells: total,
     photographed,
     confirmed,

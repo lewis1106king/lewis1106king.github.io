@@ -46,6 +46,8 @@ type MapCanvasProps = {
   onFullscreen?: () => void;
   onZoom?: (zoom: number) => void;
   cells?: CoverCell[];
+  selectedMemberId?: string | null;
+  alertMemberIds?: string[];
 };
 
 const cellTone: Record<string, string> = {
@@ -85,7 +87,11 @@ export default function MapCanvas({
   onFullscreen,
   onZoom,
   cells = [],
+  selectedMemberId = null,
+  alertMemberIds = [],
 }: MapCanvasProps) {
+  const [layers, setLayers] = useState({ grid: true, route: true, track: true, cover: true, follow: false, numbers: false });
+  const [undoPath, setUndoPath] = useState<LatLng[] | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -167,6 +173,7 @@ export default function MapCanvas({
     const map = mapRef.current;
     const layer = layerRef.current;
     if (!map || !layer) return;
+    const started = performance.now();
     layer.clearLayers();
     zones.forEach((zone) => {
       if (zone.path.length < 3) return;
@@ -188,7 +195,7 @@ export default function MapCanvas({
         selectRef.current?.(zone.id);
       });
       polygon.addTo(layer);
-      if (selected) {
+      if (selected && layers.grid) {
         const trails = members.flatMap((member) => member.trail);
         searchGrid(zone.path, gridMeters).forEach((cell) => {
           const seen = trails.some((point) => cellCovers(cell, point));
@@ -214,7 +221,7 @@ export default function MapCanvas({
       map.fitBounds(bounds, { padding: [56, 56], maxZoom: 19 });
       fitted.current = true;
     }
-    cells.forEach((cell) => {
+    if (layers.cover) cells.forEach((cell) => {
       L.rectangle([[cell.south, cell.west], [cell.north, cell.east]], {
         color: cellTone[cell.state] ?? '#8a8175',
         weight: 1,
@@ -260,15 +267,19 @@ export default function MapCanvas({
       const key = point.assigneeId || 'all';
       grouped.set(key, [...(grouped.get(key) ?? []), point]);
     });
-    grouped.forEach((list) => {
+    if (layers.route) grouped.forEach((list, key) => {
       const ordered = [...list].sort((a, b) => a.order - b.order);
       if (ordered.length > 1) {
+        const selected = !selectedMemberId || key === selectedMemberId;
         L.polyline(ordered.map((point) => [point.lat, point.lng] as [number, number]), {
-          color: '#3d342c', weight: 2, opacity: 0.7,
+          color: selected ? '#3B82F6' : '#64748b',
+          weight: selected ? 3 : 1,
+          opacity: selected ? 0.9 : 0.25,
+          dashArray: '6 6',
         }).addTo(layer);
       }
     });
-    if (waypoints.length <= 40) {
+    if (layers.numbers && zoom >= 17 && waypoints.length <= 80) {
       waypoints.forEach((point, index) => {
         const done = point.step === 'confirmed';
         const current = point.step === 'enroute' || point.step === 'arrived' || point.step === 'shot';
@@ -282,11 +293,12 @@ export default function MapCanvas({
       });
     }
     members.forEach((member) => {
-      if (member.trail.length > 1) {
+      if (layers.track && member.trail.length > 1) {
+        const selected = !selectedMemberId || member.userId === selectedMemberId;
         L.polyline(member.trail.map((point) => [point.lat, point.lng] as [number, number]), {
-          color: member.userId === selfId ? '#3182f6' : '#191f28',
-          weight: 3,
-          opacity: 0.55,
+          color: selected ? '#22D3EE' : '#64748b',
+          weight: selected ? 3 : 1,
+          opacity: selected ? 0.85 : 0.25,
         }).addTo(layer);
       }
       if (member.lat === null || member.lng === null) return;
@@ -295,7 +307,7 @@ export default function MapCanvas({
       const marker = L.marker([member.lat, member.lng], {
         icon: L.divIcon({
           className: 'drone-pin',
-          html: `<i style="transform:rotate(${member.heading ?? 0}deg);border-bottom-color:${lost ? '#f04452' : mine ? '#3182f6' : '#191f28'}"></i>`,
+          html: `<i style="transform:rotate(${member.heading ?? 0}deg);border-bottom-color:${alertMemberIds.includes(member.userId) || lost ? '#EF4444' : selectedMemberId === member.userId || mine ? '#3B82F6' : '#94A3B8'}"></i>`,
           iconSize: [28, 28],
           iconAnchor: [14, 22],
         }),
@@ -307,7 +319,13 @@ export default function MapCanvas({
       });
       marker.addTo(layer);
     });
-  }, [zones, points, members, waypoints, lastSeen, draft, selectedZoneId, selfId, gridMeters, cells]);
+    if (layers.follow && selectedMemberId) {
+      const target = members.find((member) => member.userId === selectedMemberId);
+      if (target?.lat != null && target.lng != null) map.panTo([target.lat, target.lng]);
+    }
+    frameRef.current?.setAttribute('data-layer-ms', String(Math.round(performance.now() - started)));
+    frameRef.current?.setAttribute('data-layer-count', String(layer.getLayers().length));
+  }, [zones, points, members, waypoints, lastSeen, draft, selectedZoneId, selfId, gridMeters, cells, layers, selectedMemberId, alertMemberIds, zoom]);
 
   useEffect(() => {
     if (!focus) return;
@@ -334,15 +352,28 @@ export default function MapCanvas({
         <div className="map-tools">
           {showLocate ? <button type="button" onClick={locate}>내 위치</button> : null}
           {showTools ? <button type="button" onClick={() => onBase?.(base === 'sat' ? 'map' : 'sat')}>{base === 'sat' ? '지도' : '위성'}</button> : null}
-          {showTools ? <button type="button" onClick={onFullscreen}>화면</button> : null}
+          {showTools ? <button type="button" onClick={onFullscreen}>전체화면</button> : null}
+          <button type="button" onClick={() => setLayers((value) => ({ ...value, grid: !value.grid }))}>격자 {layers.grid ? '켜짐' : '꺼짐'}</button>
+          <button type="button" onClick={() => setLayers((value) => ({ ...value, route: !value.route }))}>계획경로 {layers.route ? '켜짐' : '꺼짐'}</button>
+          <button type="button" onClick={() => setLayers((value) => ({ ...value, track: !value.track }))}>궤적 {layers.track ? '켜짐' : '꺼짐'}</button>
+          <button type="button" onClick={() => setLayers((value) => ({ ...value, cover: !value.cover }))}>촬영영역 {layers.cover ? '켜짐' : '꺼짐'}</button>
+          <button type="button" onClick={() => setLayers((value) => ({ ...value, follow: !value.follow }))}>추적 {layers.follow ? '켜짐' : '꺼짐'}</button>
+          <button type="button" onClick={() => setLayers((value) => ({ ...value, numbers: !value.numbers }))}>번호 {layers.numbers ? '켜짐' : '꺼짐'}</button>
+          <button type="button" onClick={() => {
+            const map = mapRef.current;
+            if (!map || !zones.length) return;
+            map.fitBounds(L.latLngBounds(zones.flatMap((zone) => zone.path.map((point) => [point.lat, point.lng] as [number, number]))), { padding: [40, 40] });
+          }}>임무 맞춤</button>
+          {undoPath ? <button type="button" onClick={() => setUndoPath(null)}>꼭짓점 취소 기록</button> : null}
           <i className="compass" style={{ transform: `rotate(${-(heading ?? 0)}deg)` }} aria-label="나침반" />
         </div>
       ) : null}
       {showTools && showLegend ? (
         <ul className="legend">
-          <li><s style={{ background: '#3182f6' }} />미확인</li>
-          <li><s style={{ background: '#03b26c' }} />수색됨</li>
-          <li><s style={{ background: '#191f28' }} />드론</li>
+          <li><s style={{ background: '#3B82F6' }} />선택 기체</li>
+          <li><s style={{ background: '#22D3EE' }} />실제 궤적</li>
+          <li><s style={{ background: '#64748b' }} />계획 경로</li>
+          <li><s style={{ background: '#EF4444' }} />경고 기체</li>
         </ul>
       ) : null}
     </div>

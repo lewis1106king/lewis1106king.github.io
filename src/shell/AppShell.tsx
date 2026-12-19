@@ -1,5 +1,29 @@
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { loadLook, saveLook } from '../lib/look-store';
+import { listMissions } from '../sync/db';
+
+function MiniStatus() {
+  const [text, setText] = useState('진행 임무 없음');
+  useEffect(() => {
+    const tick = () => {
+      void listMissions().then((rows) => {
+        const mission = rows[0];
+        if (!mission) {
+          setText('진행 임무 없음');
+          return;
+        }
+        const flying = mission.members.filter((member) => member.droneStatus === 'flying').length;
+        const lost = mission.members.filter((member) => member.droneStatus === 'lost').length;
+        setText(`${mission.mission.title} · 비행 ${flying} · 두절 ${lost}`);
+      });
+    };
+    tick();
+    const timer = window.setInterval(tick, 4000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <span>{text}</span>;
+}
 
 export type NavId = 'workspace' | 'plan' | 'ops' | 'lab' | 'fleet' | 'evidence' | 'logs' | 'bench' | 'settings';
 
@@ -47,7 +71,7 @@ export default function AppShell({
         <span>개발·시연 환경</span>
         <span>공개 MQTT 중계 · 서버 인증 없음</span>
         <span>브라우저 권한은 이 기기에서만 적용</span>
-        {status ? <span>{status}</span> : null}
+        {status ? <span>{status}</span> : <MiniStatus />}
       </div>
       <div className="shell-body">{children}</div>
     </div>

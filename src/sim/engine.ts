@@ -228,6 +228,7 @@ export class SearchSim {
   }
 
   alerts(): SafetyAlert[] {
+    if (this.t <= 0) return [];
     return collectAlerts(
       this.drones.map((drone) => ({
         id: drone.id,
@@ -238,8 +239,10 @@ export class SearchSim {
         accuracy: drone.gpsNoiseM || 4,
         lastHeardMs: drone.lastHeardMs * 1000,
         lost: drone.lost,
+        speed: drone.speed,
+        flying: drone.flying,
       })),
-      { keepIn: this.config.area, noFly: [] },
+      { keepIn: null, searchArea: this.config.area, noFly: [] },
       this.t * 1000,
       this.config.heartbeatTimeoutS * 1000,
       25,
@@ -259,11 +262,16 @@ export class SearchSim {
       drone.lost = true;
       drone.linkQuality = 0;
       drone.flying = false;
+      drone.speed = 0;
     } else if (kind === 'battery') {
       drone.battery = 12;
+      drone.flying = false;
+      drone.speed = 0;
     } else {
       drone.fault = true;
       drone.flying = false;
+      drone.speed = 0;
+      drone.linkQuality = 0.4;
     }
     this.cells = markUnfinishedForResearch(this.cells, drone.id);
     this.failInjected = true;
@@ -272,6 +280,13 @@ export class SearchSim {
 
   step(): SimSnapshot {
     if (this.paused || this.isDone()) return this.snapshot();
+    if (this.t === 0) {
+      for (const drone of this.drones) {
+        if (!drone.path.length || drone.lost || drone.fault) continue;
+        drone.flying = true;
+        drone.alt = this.config.altitudeM;
+      }
+    }
     const dt = this.config.dt * this.config.speedScale;
     this.t += this.config.dt;
     this.flushHeard();
@@ -311,8 +326,8 @@ export class SearchSim {
       drone.partitionId = part.id;
       drone.path = plan.waypoints;
       drone.pathIndex = 0;
-      drone.flying = plan.waypoints.length > 0;
-      drone.alt = this.config.altitudeM;
+      drone.flying = false;
+      drone.alt = 0;
     }
   }
 
@@ -336,15 +351,19 @@ export class SearchSim {
     for (const drone of this.drones) {
       const stale = this.t - drone.lastHeardMs > this.config.heartbeatTimeoutS;
       const low = drone.battery <= 15;
-      if (!drone.lost && stale) {
+      if (!drone.lost && stale && drone.flying) {
         drone.lost = true;
         drone.flying = false;
       }
-      if ((drone.lost || drone.fault || low) && this.failInjected && this.detectAt === null) {
-        this.detectAt = this.t;
-        this.log('detect', `${drone.callsign} 이상 감지`, drone.id);
-        this.reassignFrom(drone);
-      } else if ((drone.lost || drone.fault || low) && drone.partitionId) {
+      const failed = drone.lost || drone.fault || low;
+      if (failed && this.failInjected && this.detectAt === null) {
+        const delay = drone.lost ? this.config.heartbeatTimeoutS : drone.fault ? 1 : 0.5;
+        if (this.t + 1e-6 >= (this.config.failAtS ?? this.t) + delay || this.config.failAtS === null) {
+          this.detectAt = this.t;
+          this.log('detect', `${drone.callsign} ${drone.lost ? '통신 두절' : drone.fault ? '기체 고장' : '배터리 부족'} 감지`, drone.id);
+          this.reassignFrom(drone);
+        }
+      } else if (failed && drone.partitionId && this.detectAt !== null) {
         this.reassignFrom(drone);
       }
     }

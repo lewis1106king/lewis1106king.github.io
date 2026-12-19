@@ -1,7 +1,7 @@
 import { movedMeters, type LatLng } from '../domain/rules';
 import { pointInPolygon } from './geo';
 
-export type SafetyLevel = 'ok' | 'warn' | 'block';
+export type SafetyLevel = 'info' | 'caution' | 'warning' | 'critical';
 
 export type SafetyAlert = {
   id: string;
@@ -20,10 +20,13 @@ export type SafetyDrone = {
   accuracy: number | null;
   lastHeardMs: number;
   lost: boolean;
+  speed?: number | null;
+  flying?: boolean;
 };
 
 export type Fence = {
   keepIn: LatLng[] | null;
+  searchArea?: LatLng[] | null;
   noFly: LatLng[][];
 };
 
@@ -36,10 +39,11 @@ export function collisionAlerts(drones: SafetyDrone[], minSepM = 18, nowMs = Dat
       if (a.lat === null || a.lng === null || b.lat === null || b.lng === null) continue;
       const gap = movedMeters({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng });
       const altGap = Math.abs((a.alt ?? 0) - (b.alt ?? 0));
-      if (gap < minSepM && altGap < 12) {
+      const moving = Boolean(a.flying || b.flying || (a.speed ?? 0) > 0.4 || (b.speed ?? 0) > 0.4);
+      if (moving && (a.alt ?? 0) > 5 && (b.alt ?? 0) > 5 && gap < minSepM && altGap < 12) {
         alerts.push({
-          id: `col-${a.id}-${b.id}-${nowMs}`,
-          level: gap < minSepM / 2 ? 'block' : 'warn',
+          id: `col-${a.id}-${b.id}`,
+          level: gap < minSepM / 2 ? 'critical' : 'warning',
           kind: 'collision',
           droneId: a.id,
           message: `${a.id}와 ${b.id} 간격 ${Math.round(gap)}m. 충돌 위험.`,
@@ -55,7 +59,7 @@ export function droneAlerts(drone: SafetyDrone, fence: Fence, nowMs: number, sta
   if (drone.lost || nowMs - drone.lastHeardMs > staleMs) {
     alerts.push({
       id: `comms-${drone.id}`,
-      level: 'block',
+      level: 'critical',
       kind: 'comms',
       droneId: drone.id,
       message: `${drone.id} 통신 두절 또는 응답 없음.`,
@@ -64,7 +68,7 @@ export function droneAlerts(drone: SafetyDrone, fence: Fence, nowMs: number, sta
   if (drone.battery !== null && drone.battery <= batteryWarn) {
     alerts.push({
       id: `bat-${drone.id}`,
-      level: drone.battery <= 15 ? 'block' : 'warn',
+      level: drone.battery <= 15 ? 'critical' : 'caution',
       kind: 'battery',
       droneId: drone.id,
       message: `${drone.id} 배터리 ${Math.round(drone.battery)}%.`,
@@ -73,7 +77,7 @@ export function droneAlerts(drone: SafetyDrone, fence: Fence, nowMs: number, sta
   if (drone.accuracy !== null && drone.accuracy > 25) {
     alerts.push({
       id: `gps-${drone.id}`,
-      level: 'warn',
+      level: 'warning',
       kind: 'gps',
       droneId: drone.id,
       message: `${drone.id} GPS 오차 ${Math.round(drone.accuracy)}m.`,
@@ -81,20 +85,29 @@ export function droneAlerts(drone: SafetyDrone, fence: Fence, nowMs: number, sta
   }
   if (drone.lat !== null && drone.lng !== null) {
     const here = { lat: drone.lat, lng: drone.lng };
-    if (fence.keepIn && fence.keepIn.length >= 3 && (drone.alt ?? 0) > 5 && !pointInPolygon(fence.keepIn, here)) {
+    if (fence.keepIn && fence.keepIn.length >= 3 && (drone.alt ?? 0) > 5 && drone.flying && !pointInPolygon(fence.keepIn, here)) {
       alerts.push({
         id: `fence-${drone.id}`,
-        level: 'block',
+        level: 'critical',
         kind: 'geofence',
         droneId: drone.id,
-        message: `${drone.id} 지오펜스 이탈.`,
+        message: `${drone.id} 비행 제한 경계 이탈.`,
+      });
+    }
+    if (fence.searchArea && fence.searchArea.length >= 3 && (drone.alt ?? 0) > 5 && drone.flying && !pointInPolygon(fence.searchArea, here)) {
+      alerts.push({
+        id: `search-${drone.id}`,
+        level: 'caution',
+        kind: 'geofence',
+        droneId: drone.id,
+        message: `${drone.id} 수색 구역 밖에 있습니다. 제한 구역 경보와는 다릅니다.`,
       });
     }
     fence.noFly.forEach((zone, index) => {
       if (zone.length >= 3 && pointInPolygon(zone, here)) {
         alerts.push({
           id: `nfz-${drone.id}-${index}`,
-          level: 'block',
+          level: 'critical',
           kind: 'nfz',
           droneId: drone.id,
           message: `${drone.id} 비행 제한 구역 진입.`,
@@ -112,8 +125,15 @@ export function collectAlerts(
   staleMs = 12_000,
   batteryWarn = 25,
 ): SafetyAlert[] {
-  return [
+  const raw = [
     ...collisionAlerts(drones, 18, nowMs),
     ...drones.flatMap((drone) => droneAlerts(drone, fence, nowMs, staleMs, batteryWarn)),
   ];
+  const seen = new Set<string>();
+  return raw.filter((alert) => {
+    const key = `${alert.kind}:${alert.droneId}:${alert.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

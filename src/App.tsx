@@ -7,7 +7,7 @@ import WorkspacePage from './pages/WorkspacePage';
 import MissionScreen from './pages/MissionScreen';
 import NamePage from './pages/NamePage';
 import SharePage from './pages/SharePage';
-import StartPage from './pages/StartPage';
+import WizardPage from './pages/WizardPage';
 import LabPage from './pages/LabPage';
 import BenchPage from './pages/BenchPage';
 import { EvidencePage, FleetPage, LogsPage, SettingsPage } from './pages/SupportPages';
@@ -85,7 +85,7 @@ export default function App() {
   }, [route.name]);
 
   let screen = <WorkspacePage onStart={() => go('/start')} onJoin={() => go('/join')} onLab={() => go('/lab')} onBench={() => go('/bench')} onOpen={(code) => go(`/m/${code}`)} />;
-  if (route.name === 'start') screen = <StartPage onCreated={(code) => go(`/s/${code}`)} onHome={() => go('/')} />;
+  if (route.name === 'start') screen = <WizardPage onCreated={(code) => go(`/s/${code}`)} onHome={() => go('/')} />;
   else if (route.name === 'join') screen = <CodePage onBack={() => go('/')} onCode={(code) => go(`/j/${code}`)} />;
   else if (route.name === 'lab') screen = <LabPage />;
   else if (route.name === 'bench') screen = <BenchPage />;

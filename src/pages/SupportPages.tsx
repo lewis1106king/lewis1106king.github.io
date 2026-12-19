@@ -41,7 +41,9 @@ export function FleetPage() {
         <p>역할 {drone?.role ?? '—'}</p>
         <p>위치 {drone?.lat == null || drone.lng == null ? '수신 없음' : `${drone.lat.toFixed(5)}, ${drone.lng.toFixed(5)}`}</p>
         <p>고도 {drone?.alt == null ? '수신 없음' : `${Math.round(drone.alt)}m`}</p>
-        <p>지원: 시뮬레이션, 폰 위치, MAVLink USB/WebSocket. PX4/ArduPilot 전용 어댑터는 미구현.</p>
+        <p>구분 {drone?.droneName?.startsWith('hw:') ? '실제 하드웨어' : '가상 또는 미등록'}</p>
+        <p>유형 멀티콥터: 시뮬 지원, MAVLink 연결 시 텔레메트리. 무인비행기·VTOL: 시뮬 수치만. 무인헬리콥터·사용자 정의: 제어 미지원.</p>
+        <p>배터리 {drone?.battery == null ? '— 수신 없음' : `${drone.battery}%`}</p>
       </aside>
     </main>
   );

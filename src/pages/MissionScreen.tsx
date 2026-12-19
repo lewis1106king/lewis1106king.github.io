@@ -331,7 +331,10 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
     >
       <header className="float-bar gcs-top">
         <button className="text-link" type="button" onClick={onBack}>코드</button>
-        <b>{data.mission.joinCode}</b>
+        <b>{data.mission.title} · {data.mission.joinCode}</b>
+        <span>경과 {Math.max(0, Math.round((Date.now() - Date.parse(data.mission.createdAt)) / 1000))}s</span>
+        <span>기체 {data.members.length}</span>
+        <span>경고 {data.notices.length}</span>
         <span className={`mode-pill ${link === 'sim' ? 'sim' : link === 'mavlink' ? 'hw' : 'phone'}`}>
           {link === 'sim' ? '시뮬레이션' : link === 'mavlink' ? '실제 기체 링크' : '폰 위치'}
         </span>
@@ -350,7 +353,7 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
             <b>{member.callsign}</b>
             <span>{member.droneStatus === 'lost' ? '통신 두절' : member.droneStatus === 'flying' ? '비행' : '대기'}</span>
             <span>고도 {member.alt == null ? '—' : `${Math.round(member.alt)}m`} · {member.speed == null ? '—' : `${Math.round(member.speed)}m/s`}</span>
-            <span>배터리 {member.battery == null ? '—' : `${member.battery}%`}</span>
+            <span>배터리 {member.battery == null ? '— 수신 없음' : `${member.battery}%`}</span>
           </button>
         ))}
       </aside>
@@ -365,6 +368,8 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         locateKey={locateKey}
         selfId={selfId}
         selectedZoneId={zone?.id ?? null}
+        selectedMemberId={memberId}
+        alertMemberIds={data.members.filter((member) => member.droneStatus === 'lost').map((member) => member.userId)}
         draft={draft}
         base={base}
         heading={self?.heading}
@@ -450,6 +455,13 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
           </ol>
         ) : null}
         {notice && tool === 'zone' && !drone ? <p className="toast" role="status">{notice.message}</p> : null}
+        <section className="ops-bottom">
+          <b>이벤트</b>
+          <ol className="event-list">
+            {data.events.slice(0, 8).map((event) => <li key={event.id}>{event.createdAt} · {event.message}</li>)}
+          </ol>
+          {data.events.length === 0 ? <p className="muted">이벤트 없음</p> : null}
+        </section>
         {collectAlerts(data.members.map((member) => ({
           id: member.callsign,
           lat: member.lat,

@@ -635,7 +635,31 @@ html[data-night="1"] .mode-pill.hw { background: #1d3328; color: #b7dcc6; }
 .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
 .shell-status { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 6px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; }
 .shell-body { min-height: 0; }
-.shell-body .board, .shell-body .gcs { height: calc(100dvh - 84px); }
+.shell-body .board, .shell-body .gcs, .shell-body .ops { height: calc(100dvh - 84px); }
+.ops { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; background: var(--bg); }
+.ops-status { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; }
+.ops-main { display: grid; min-height: 0; }
+.ops-left, .ops-right, .ops-bottom, .ops-pane { overflow: auto; background: var(--card); }
+.ops-left, .ops-right { border-right: 1px solid var(--line); padding: 8px; }
+.ops-map, .ops-map .map-frame, .ops-map .map-canvas { height: 100%; min-height: 0; }
+.ops-bottom { border-top: 1px solid var(--line); padding: 6px 8px; }
+.ops-fold { border: 0; background: transparent; color: var(--muted); font-weight: 700; }
+.ops-drawer { display: none; }
+.wizard { padding: 16px; display: grid; gap: 12px; }
+.wizard-steps { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.wizard-steps button { border: 1px solid var(--line); background: var(--card); min-height: 36px; padding: 0 8px; }
+.wizard-steps button.on { border-color: var(--blue); }
+.wizard label, .ops-pane label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
+.wizard input, .wizard select, .ops-pane input, .ops-pane select { min-height: 36px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+@media (max-width: 800px) {
+  .ops-main { grid-template-columns: 1fr !important; }
+  .ops-left, .ops-right, .ops-bottom { display: none; }
+  .ops-drawer { display: grid; grid-template-rows: auto minmax(0, 34dvh); border-top: 1px solid var(--line); background: var(--card); }
+  .ops-drawer-tabs { display: flex; }
+  .ops-drawer-tabs button { flex: 1; min-height: 40px; border: 0; background: transparent; }
+  .ops-drawer-tabs button.on { color: var(--blue); }
+  .ops-drawer-body { overflow: auto; padding: 8px; }
+}
 .workspace, .analytics, .split-page { padding: 20px 16px 40px; display: grid; gap: 14px; align-content: start; }
 .workspace h1, .analytics h1 { font-size: 28px; letter-spacing: -0.03em; }
 .kicker { color: var(--blue); font-size: 12px; font-weight: 800; }
