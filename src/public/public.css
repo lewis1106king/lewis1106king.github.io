@@ -17,7 +17,8 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .btn-line { border: 1px solid #cbd5e1; color: #0B1220; background: #fff; }
 .hero-sim { background: #0B1220; border-radius: 28px; overflow: hidden; min-height: 420px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16); }
 .hero-sim-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; color: #e2e8f0; font-size: 13px; }
-.hero-sim .sim-map, .story-map .sim-map { height: 420px; }
+.hero-sim .sim-map { height: 520px; }
+.story-map .sim-map { height: 420px; }
 .sim-stage .sim-map { height: 340px; }
 .sim-map-wrap { position: relative; }
 .sim-map { width: 100%; background: #0f172a; }
@@ -46,7 +47,33 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .fine-dark, .scenario-row span { color: #e2e8f0; }
 .sim-drone { background: transparent; border: 0; }
 .sim-drone-body { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45)); }
-.sim-drone b { display: block; margin-top: 1px; color: #f8fafc; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-align: center; text-shadow: 0 1px 2px #000; }
+.sim-drone b { display: block; margin-top: 1px; color: #f8fafc; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-align: center; text-shadow: 0 1px 3px #000; }
+.sim-drone.is-failed .sim-drone-body { filter: drop-shadow(0 0 8px #ef4444); }
+.dim-sat .leaflet-tile-pane { filter: brightness(0.48) saturate(0.42) contrast(1.08); }
+.fault-pulse { animation: fault-pulse 1.2s ease-out infinite; }
+@keyframes fault-pulse { from { opacity: 0.9; } to { opacity: 0.15; } }
+.stat-num { margin: 18px 0 0; font-size: clamp(42px, 6vw, 72px); font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
+.stat-label { margin: 6px 0 0; color: #334155; }
+.present-stage { position: relative; height: 100dvh; background: #070b14; overflow: hidden; }
+.present-stage .sim-map-wrap, .present-stage .sim-map { height: 100dvh; }
+.present-hud { position: absolute; top: 18px; left: 18px; z-index: 800; display: flex; gap: 10px; }
+.present-hud p { margin: 0; min-width: 84px; padding: 10px 12px; border-radius: 16px; background: rgba(7, 11, 20, 0.72); color: #f8fafc; }
+.present-hud b { display: block; font-size: 28px; letter-spacing: -0.04em; }
+.present-hud span { color: #cbd5e1; font-size: 12px; }
+.present-kicker { position: absolute; top: 22px; right: 22px; z-index: 800; margin: 0; color: #e2e8f0; font-size: 13px; }
+.present-stage .present-caption { position: absolute; left: 50%; bottom: 72px; z-index: 800; transform: translateX(-50%); width: min(920px, calc(100% - 32px)); margin: 0; text-align: center; font-size: clamp(26px, 3.4vw, 42px); color: #f8fafc; text-shadow: 0 2px 12px #000; }
+.present-steps { position: absolute; left: 50%; bottom: 28px; z-index: 800; transform: translateX(-50%); display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.present-steps li { width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; background: rgba(15, 23, 42, 0.72); color: #cbd5e1; font-size: 12px; }
+.present-steps li.on { background: #f8fafc; color: #0b1220; font-weight: 800; }
+.present-steps li.done-step { background: #1d4ed8; color: #fff; }
+.present-controls { position: absolute; left: 18px; right: 18px; bottom: 108px; z-index: 810; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-radius: 16px; background: rgba(7, 11, 20, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+.present-controls.on, .present-stage:hover .present-controls { opacity: 1; pointer-events: auto; }
+.present-controls button, .present-controls a { background: #111c2e; color: #e2e8f0; border: 1px solid #263449; border-radius: 999px; padding: 8px 12px; text-decoration: none; }
+.present-controls label { color: #e2e8f0; display: flex; gap: 8px; align-items: center; }
+.present-offline { position: absolute; left: 18px; bottom: 160px; z-index: 800; color: #e2e8f0; }
+.compare-map { position: relative; }
+.compare-pane .sim-map { height: 520px; }
+.compare-hud { position: absolute; top: 12px; left: 12px; z-index: 800; margin: 0; padding: 8px 10px; border-radius: 12px; background: rgba(7, 11, 20, 0.72); color: #f8fafc; font-size: 18px; font-weight: 700; }
 .sim-drone span { display: block; }
 .band, .plain, .story { max-width: 1180px; margin: 0 auto; padding: 56px 28px 64px; }
 .band { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 36px; align-items: center; }

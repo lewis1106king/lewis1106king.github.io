@@ -85,9 +85,10 @@ export default function HomePage() {
       <section className="band">
         <div className="band-copy">
           <h2>한 대로는 금방 멈춥니다</h2>
-          <p>넓은 곳을 오래 찾으려면 여러 대가 나눠야 합니다.</p>
-          <p className="source">2025년 실종 신고 약 12.5만 건. 실종아동등 54,569건(<a href="https://www.index.go.kr/unity/potal/main/EachDtlPageDetail.do?idx_cd=1610">e-나라지표, 경찰청</a>)과 성인 70,814건(<a href="https://www.ngetnews.com/news/articleView.html?idxno=553151">뉴스저널리즘, 국회입법조사처 분석</a>)을 더한 125,383건. 2026.12.15 확인.</p>
-          <p className="source">드론 1대 최대 비행 40~55분. <a href="https://enterprise.dji.com/matrice-30/specs">Matrice 30 41분</a>, <a href="https://enterprise.dji.com/mavic-3-enterprise/specs">Mavic 3E 45분</a>, <a href="https://enterprise.dji.com/matrice-350-rtk/specs">Matrice 350 RTK 55분</a>. 바람과 짐이 없는 공식 사양. 2026.12.15 확인.</p>
+          <p>넓은 곳은 여러 대가 나눠 찾습니다.</p>
+          <p className="stat-num">약 12.5만 건</p>
+          <p className="stat-label">2025년 실종 신고</p>
+          <p className="source">54,569건(<a href="https://www.index.go.kr/unity/potal/main/EachDtlPageDetail.do?idx_cd=1610">e-나라지표, 경찰청</a>)과 70,814건(<a href="https://www.ngetnews.com/news/articleView.html?idxno=553151">국회입법조사처 분석</a>)의 합 125,383건. 드론 1대 비행 40~55분(<a href="https://enterprise.dji.com/mavic-3-enterprise/specs">DJI 공식 사양</a>). 2026.12.15 확인.</p>
         </div>
         <figure>
           <img src={media('mountain.jpg')} alt="산과 숲이 있는 풍경. 실제 수색 현장이 아닌 설명용 사진입니다." />
@@ -97,7 +98,7 @@ export default function HomePage() {
 
       <section className="plain showcase">
         <h2>멈추면, 남은 구역을 넘깁니다</h2>
-        <p>거리와 함께 배터리, 통신을 보고 이어받을 드론을 고릅니다.</p>
+        <p>남은 구역은 다른 드론이 이어받습니다.</p>
         <figure className="wide-photo">
           <img src={media('drone.jpg')} alt="숲 위를 나는 드론. 설명용 사진이며 이 팀의 실제 비행 기록이 아닙니다." />
           <figcaption>설명용 사진 · Unsplash · Unsplash License · 이 팀의 비행 장면이 아닙니다.</figcaption>
@@ -127,8 +128,8 @@ export default function HomePage() {
 
       <section className="plain close">
         <h2>마송고등학교 김정우, 김상현</h2>
-        <p>메이커데이 발표 「멈추지 않는 드론 수색」에서 출발했습니다.</p>
-        <p className="fine">실제 드론 연결은 모의 테스트까지입니다. 실제 비행 시험은 아직 확인하지 않았습니다.</p>
+        <p>메이커데이 발표 「멈추지 않는 드론 수색」.</p>
+        <p className="fine">실제 비행 시험은 아직입니다.</p>
         <p className="hero-actions">
           <a className="btn-solid" href="#/lab">시뮬레이터</a>
           <a className="btn-line" href="#/bench">성능 검증</a>

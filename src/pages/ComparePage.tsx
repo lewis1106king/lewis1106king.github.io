@@ -64,8 +64,11 @@ export default function ComparePage() {
     return (
       <article className="compare-pane">
         <h2>{title}</h2>
-        <SimMap snap={snap} satellite home={home} faultAt={snap.drones.find((drone) => drone.lost) ?? null} />
-        <p>촬영 {(snap.progress.photo * 100).toFixed(1)}% · 미수색 {(unsearchedOf(snap) * 100).toFixed(1)}% · 중복 {(overlapOf(snap) * 100).toFixed(1)}%</p>
+        <div className="compare-map">
+          <SimMap snap={snap} satellite home={home} faultAt={snap.drones.find((drone) => drone.lost) ?? null} camera={snap.drones.some((drone) => drone.lost) && snap.reassignAt === null ? 'fault' : 'area'} />
+          <p className="compare-hud">촬영 {(snap.progress.photo * 100).toFixed(1)}% · {snap.t.toFixed(1)}초</p>
+        </div>
+        <p>미수색 {(unsearchedOf(snap) * 100).toFixed(1)}% · 중복 {(overlapOf(snap) * 100).toFixed(1)}%</p>
         <p>시뮬 {snap.t.toFixed(1)}초 · 재배정 {metrics.reassignS === null ? '—' : `${metrics.reassignS.toFixed(1)}초`} · 이번 연산 {ms.toFixed(1)}ms</p>
         <p>배터리 {snap.drones.map((drone) => `${drone.callsign} ${drone.battery.toFixed(0)}%`).join(' · ')}</p>
         <p>성공 여부 {snap.done ? (metrics.success ? '성공' : '실패') : '진행 중'}</p>
@@ -77,7 +80,7 @@ export default function ComparePage() {
     <PublicShell active="#/bench" dark>
       <main className="sim-page">
         <h1>알고리즘 비교</h1>
-        <p>왼쪽은 최근접, 오른쪽은 가중치입니다. 시드, 배터리, 바람, 강수, 장애 시각이 같습니다. 두 지도는 같은 간격으로 실제 엔진을 진행합니다. 성공은 촬영 99.9% 이상이고 제한 시간을 넘기지 않은 경우만입니다.</p>
+        <p>같은 조건에서 최근접과 가중치를 나란히 봅니다. 성공은 촬영 99.9% 이상입니다.</p>
         <label>시드 <input value={seed} onChange={(event) => setSeed(Number(event.target.value) || 0)} /></label>
         <div className="sim-controls">
           <button type="button" onClick={() => { prepare(); setRunning(true); }}>동시에 시작</button>

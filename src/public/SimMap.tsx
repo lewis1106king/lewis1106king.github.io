@@ -11,14 +11,27 @@ function colorOf(index: number): string {
 
 function droneIcon(color: string, heading: number, failed: boolean, callsign: string): L.DivIcon {
   const fill = failed ? '#EF4444' : color;
-  const slot = Number(callsign.replace(/\D/g, '')) || 1;
-  const shift = ((slot - 1) % 4) * 14 - 14;
   return L.divIcon({
-    className: 'sim-drone',
-    iconSize: [36, 44],
-    iconAnchor: [18, 16],
-    html: `<span style="display:block;transform:translateX(${shift}px)"><span class="sim-drone-body" style="transform:rotate(${heading}deg);color:${fill}" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><circle cx="8" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="24" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11h10v10H11z" fill="currentColor"/><path d="M16 6v20M6 16h20" stroke="currentColor" stroke-width="1.4"/></svg></span><b>${callsign}</b></span>`,
+    className: `sim-drone${failed ? ' is-failed' : ''}`,
+    iconSize: [52, 62],
+    iconAnchor: [26, 22],
+    html: `<span class="sim-drone-body" style="transform:rotate(${heading}deg);color:${fill}" aria-hidden="true"><svg viewBox="0 0 48 48" width="44" height="44"><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="36" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="36" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="36" cy="36" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M18 18h12v12H18z" fill="currentColor"/><path d="M24 8v32M8 24h32" stroke="currentColor" stroke-width="2"/><path d="M24 4l4 8h-8z" fill="#F8FAFC"/></svg></span><b>${callsign}</b>`,
   });
+}
+
+function areaBounds(snap: SimSnapshot | null, home: { lat: number; lng: number }): L.LatLngBounds {
+  const bounds = L.latLngBounds([]);
+  if (snap) {
+    for (const part of snap.partitions) {
+      for (const point of part.path) bounds.extend([point.lat, point.lng]);
+    }
+    for (const cell of snap.cells) {
+      bounds.extend([cell.south, cell.west]);
+      bounds.extend([cell.north, cell.east]);
+    }
+  }
+  if (!bounds.isValid()) bounds.extend([home.lat, home.lng]);
+  return bounds;
 }
 
 export default function SimMap({
@@ -27,12 +40,16 @@ export default function SimMap({
   faultAt,
   home,
   onPick,
+  camera = 'area',
+  stage = false,
 }: {
   snap: SimSnapshot | null;
   satellite: boolean;
   faultAt?: { lat: number; lng: number } | null;
   home: { lat: number; lng: number };
   onPick?: (point: { lat: number; lng: number }) => void;
+  camera?: 'area' | 'fault';
+  stage?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -41,7 +58,7 @@ export default function SimMap({
   const markers = useRef<Map<string, L.Marker>>(new Map());
   const shown = useRef<Map<string, { lat: number; lng: number; heading: number }>>(new Map());
   const target = useRef<Map<string, { lat: number; lng: number; heading: number; failed: boolean; color: string }>>(new Map());
-  const fitted = useRef(false);
+  const fitted = useRef('');
   const iconKey = useRef<Map<string, string>>(new Map());
   const [mapReady, setMapReady] = useState(false);
   const [tileNote, setTileNote] = useState('지도 불러오는 중');
@@ -50,7 +67,7 @@ export default function SimMap({
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
-    const map = L.map(host.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
+    const map = L.map(host.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, zoomSnap: 0, zoomDelta: 0.25 });
     map.setView([home.lat, home.lng], 16);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
@@ -74,11 +91,32 @@ export default function SimMap({
           }
         }
       }
+      const placed: Array<{ x: number; y: number; dx: number; dy: number; el: HTMLElement }> = [];
+      for (const marker of markers.current.values()) {
+        const point = map.latLngToContainerPoint(marker.getLatLng());
+        const el = marker.getElement();
+        if (!el) continue;
+        let dx = 0;
+        let dy = 18;
+        for (const other of placed) {
+          if (Math.hypot(point.x + dx - (other.x + other.dx), point.y + dy - (other.y + other.dy)) < 46) {
+            dx += 28;
+            dy += 16;
+          }
+        }
+        const label = el.querySelector('b');
+        if (label) label.style.transform = `translate(${dx}px, ${dy}px)`;
+        placed.push({ x: point.x, y: point.y, dx, dy, el });
+      }
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
-    const resize = () => map.invalidateSize();
+    const resize = () => {
+      map.invalidateSize();
+      fitted.current = '';
+    };
     window.setTimeout(resize, 80);
+    window.setTimeout(resize, 400);
     window.addEventListener('resize', resize);
     return () => {
       window.cancelAnimationFrame(frame);
@@ -91,7 +129,7 @@ export default function SimMap({
       iconKey.current.clear();
       shown.current.clear();
       target.current.clear();
-      fitted.current = false;
+      fitted.current = '';
       setMapReady(false);
     };
   }, []);
@@ -125,11 +163,12 @@ export default function SimMap({
     tiles.on('load', () => setTileNote(satellite ? '위성 지도' : '기본 지도'));
     tiles.addTo(map);
     tilesRef.current = tiles;
+    host.current?.classList.toggle('dim-sat', satellite);
     window.setTimeout(() => map.invalidateSize(), 60);
   }, [satellite, mapReady]);
 
   useEffect(() => {
-    fitted.current = false;
+    fitted.current = '';
   }, [home.lat, home.lng]);
 
   useEffect(() => {
@@ -137,50 +176,72 @@ export default function SimMap({
     const layer = layerRef.current;
     if (!map || !layer || !snap || !mapReady) return;
     layer.clearLayers();
-    const bounds = L.latLngBounds([]);
+    const colorById = new Map(snap.drones.map((drone, index) => [drone.id, colorOf(index)]));
     for (const cell of snap.cells) {
       const photo = cell.state === 'photographed' || cell.state === 'reviewing' || cell.state === 'confirmed';
       const confirmed = cell.state === 'confirmed';
       const recheck = cell.state === 'recheck';
       if (!photo && !recheck) continue;
-      L.rectangle([[cell.south, cell.west], [cell.north, cell.east]], {
+      const owner = cell.lastBy ? colorById.get(cell.lastBy) : undefined;
+      const padLat = (cell.north - cell.south) * 0.04;
+      const padLng = (cell.east - cell.west) * 0.04;
+      L.rectangle([[cell.south - padLat, cell.west - padLng], [cell.north + padLat, cell.east + padLng]], {
         stroke: false,
-        fillColor: confirmed ? '#34D399' : recheck ? '#FB923C' : '#7DD3FC',
-        fillOpacity: confirmed ? 0.38 : recheck ? 0.32 : 0.28,
+        fillColor: recheck ? '#FB923C' : confirmed ? '#34D399' : owner ?? '#7DD3FC',
+        fillOpacity: confirmed ? 0.42 : recheck ? 0.34 : 0.36,
         interactive: false,
       }).addTo(layer);
     }
     snap.partitions.forEach((part, index) => {
       const ring = part.path.map((point) => [point.lat, point.lng] as [number, number]);
-      ring.forEach((point) => bounds.extend(point));
-      L.polygon(ring, { color: colorOf(index), weight: 1.25, opacity: 0.9, fill: false }).addTo(layer);
+      L.polygon(ring, { color: colorOf(index), weight: 3, opacity: 0.95, fillColor: colorOf(index), fillOpacity: 0.08 }).addTo(layer);
     });
-    L.circleMarker([home.lat, home.lng], { radius: 5, color: '#F8FAFC', fillColor: '#0F172A', fillOpacity: 1, weight: 1.5 })
+    L.circleMarker([home.lat, home.lng], { radius: 6, color: '#F8FAFC', fillColor: '#0F172A', fillOpacity: 1, weight: 2 })
       .bindTooltip('가상 이륙 지점')
       .addTo(layer);
     if (faultAt) {
-      L.circleMarker([faultAt.lat, faultAt.lng], { radius: 8, color: '#FECACA', fillColor: '#EF4444', fillOpacity: 0.92, weight: 1.5 })
+      L.circleMarker([faultAt.lat, faultAt.lng], { radius: 16, color: '#FECACA', fillColor: '#EF4444', fillOpacity: 0.18, weight: 2, className: 'fault-pulse' })
+        .addTo(layer);
+      L.circleMarker([faultAt.lat, faultAt.lng], { radius: 7, color: '#FECACA', fillColor: '#EF4444', fillOpacity: 0.95, weight: 2 })
         .bindTooltip('장애 위치')
         .addTo(layer);
     }
+    const handoff = snap.lastAssign.at(-1);
+    const receiver = handoff?.droneId ? snap.drones.find((drone) => drone.id === handoff.droneId) : null;
+    const lost = snap.drones.find((drone) => drone.lost || drone.fault);
+    if (receiver && lost && snap.reassignAt !== null) {
+      const part = snap.partitions.find((item) => item.id === handoff?.taskId);
+      const ring = part?.path ?? [];
+      const targetPoint = ring.length
+        ? { lat: ring.reduce((sum, point) => sum + point.lat, 0) / ring.length, lng: ring.reduce((sum, point) => sum + point.lng, 0) / ring.length }
+        : { lat: lost.lat, lng: lost.lng };
+      L.polyline([[receiver.lat, receiver.lng], [targetPoint.lat, targetPoint.lng]], {
+        color: '#F8FAFC',
+        weight: 3,
+        opacity: 0.9,
+        dashArray: '8 8',
+        className: 'handoff-line',
+      }).addTo(layer);
+    }
     const live = new Set<string>();
-    snap.drones.forEach((drone) => bounds.extend([drone.lat, drone.lng]));
-    bounds.extend([home.lat, home.lng]);
     snap.drones.forEach((drone, index) => {
       live.add(drone.id);
       const planned = drone.path.map((point) => [point.lat, point.lng] as [number, number]);
-      if (planned.length > 1) L.polyline(planned, { color: colorOf(index), weight: 1, opacity: 0.35 }).addTo(layer);
+      if (planned.length > 1) L.polyline(planned, { color: colorOf(index), weight: 2, opacity: 0.45 }).addTo(layer);
       const trail = drone.trail.map((point) => [point.lat, point.lng] as [number, number]);
-      if (trail.length > 1) L.polyline(trail, { color: colorOf(index), weight: 2, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+      if (trail.length > 1) {
+        L.polyline(trail, { color: colorOf(index), weight: 7, opacity: 0.22, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+        L.polyline(trail, { color: colorOf(index), weight: 3.5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
+      }
       if (drone.flying && drone.alt > 8) {
         const foot = footprintMeters(drone.alt, DEFAULT_CAMERA);
         const dLat = (foot.height / 2) / 111_320;
         const dLng = (foot.width / 2) / (111_320 * Math.cos((drone.lat * Math.PI) / 180) || 1);
         L.rectangle([[drone.lat - dLat, drone.lng - dLng], [drone.lat + dLat, drone.lng + dLng]], {
           color: colorOf(index),
-          weight: 1,
-          opacity: 0.7,
-          fillOpacity: 0.06,
+          weight: 1.5,
+          opacity: 0.85,
+          fillOpacity: 0.1,
           interactive: false,
         }).addTo(layer);
       }
@@ -207,15 +268,25 @@ export default function SimMap({
         shown.current.delete(id);
       }
     }
-    if (!fitted.current && bounds.isValid()) {
-      map.flyToBounds(bounds.pad(0.16), { duration: 0.7, easeLinearity: 0.2 });
-      fitted.current = true;
+    const bounds = areaBounds(snap, home);
+    const key = `${camera}:${camera === 'fault' && faultAt ? `${faultAt.lat.toFixed(5)},${faultAt.lng.toFixed(5)}` : 'area'}:${Math.round(map.getSize().x)}`;
+    if (bounds.isValid() && fitted.current !== key) {
+      map.invalidateSize();
+      if (camera === 'fault' && faultAt) {
+        map.flyTo([faultAt.lat, faultAt.lng], 18, { duration: 0.9, easeLinearity: 0.18 });
+      } else {
+        map.flyToBounds(bounds.pad(0.03), {
+          duration: 0.9,
+          easeLinearity: 0.18,
+          paddingTopLeft: stage ? [36, 88] : [24, 24],
+          paddingBottomRight: stage ? [36, 176] : [24, 24],
+          maxZoom: 19,
+        });
+      }
+      fitted.current = key;
+      host.current?.setAttribute('data-fit', key);
     }
-  }, [snap, faultAt, home.lat, home.lng, mapReady]);
-
-  useEffect(() => {
-    fitted.current = false;
-  }, [home.lat, home.lng]);
+  }, [snap, faultAt, home.lat, home.lng, mapReady, camera]);
 
   return (
     <div className="sim-map-wrap">

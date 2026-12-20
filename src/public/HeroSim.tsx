@@ -33,7 +33,7 @@ export default function HeroSim() {
         <span>가상 드론 3대</span>
         <span>촬영 {photo}%</span>
       </div>
-      <SimMap snap={snap} satellite home={home} />
+      <SimMap snap={snap} satellite home={home} camera="area" />
     </div>
   );
 }

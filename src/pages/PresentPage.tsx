@@ -19,8 +19,10 @@ export default function PresentPage() {
   const [step, setStep] = useState(0);
   const [running, setRunning] = useState(false);
   const [offline, setOffline] = useState(false);
-  const [pace, setPace] = useState(8);
+  const [pace, setPace] = useState(3);
+  const [controls, setControls] = useState(true);
   const simRef = useRef<SearchSim | null>(null);
+  const faultSeenAt = useRef<number | null>(null);
   const home = defaultConfig().home;
 
   useEffect(() => {
@@ -40,36 +42,77 @@ export default function PresentPage() {
       if (next.t < 2) setStep(1);
       else if (next.t < 8) setStep(2);
       else if (!next.drones.some((drone) => drone.lost)) setStep(3);
-      else if (next.reassignAt === null) setStep(4);
-      else if (!next.done) setStep(5);
       else {
-        setStep(6);
-        setRunning(false);
+        if (faultSeenAt.current === null) faultSeenAt.current = Date.now();
+        const holdFault = Date.now() - faultSeenAt.current < 2800;
+        if (next.reassignAt === null || holdFault) setStep(4);
+        else if (!next.done) setStep(5);
+        else {
+          setStep(6);
+          setRunning(false);
+        }
       }
     }, 180);
     return () => window.clearInterval(timer);
   }, [running, pace]);
 
+  useEffect(() => {
+    if (!running) {
+      setControls(true);
+      return undefined;
+    }
+    setControls(false);
+    return undefined;
+  }, [running]);
+
+  const lost = snap?.drones.filter((drone) => drone.lost || drone.fault).length ?? 0;
+  const ok = (snap?.drones.length ?? 0) - lost;
+  const photo = Math.round((snap?.progress.photo ?? 0) * 100);
+
   return (
-    <PublicShell active="#/lab" dark>
-      <main className="sim-page">
-        <p className="sim-label">모의 시연 · 실제 비행 아님</p>
-        <h1>{STEPS[step]}</h1>
+    <PublicShell active="#/lab" dark bare>
+      <main
+        className="present-stage"
+        onMouseMove={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          setControls(!running || event.clientY > box.bottom - 180);
+        }}
+        onMouseLeave={() => { if (running) setControls(false); }}
+      >
+        <SimMap
+          snap={snap}
+          satellite={!offline}
+          home={home}
+          faultAt={snap?.drones.find((drone) => drone.lost) ?? null}
+          camera={step === 4 ? 'fault' : 'area'}
+          stage
+        />
+        <div className="present-hud">
+          <p><b>{photo}%</b><span>촬영</span></p>
+          <p><b>{snap?.t.toFixed(1) ?? '0.0'}</b><span>초</span></p>
+          <p><b>{ok}</b><span>정상</span></p>
+          <p><b>{lost}</b><span>장애</span></p>
+        </div>
+        <p className="present-kicker">모의 시연 · 실제 비행 아님 · {STEPS[step]}</p>
         <p className="present-caption">{CAPTIONS[step]}</p>
-        <p>시뮬레이션 시간 {snap?.t.toFixed(1) ?? '0'}초 · 촬영 {Math.round((snap?.progress.photo ?? 0) * 100)}%</p>
-        <div className="sim-controls">
+        <ol className="present-steps" aria-label="발표 단계">
+          {STEPS.map((label, index) => (
+            <li key={label} className={index === step ? 'on' : index < step ? 'done-step' : ''}>{index + 1}</li>
+          ))}
+        </ol>
+        <div className={controls ? 'present-controls on' : 'present-controls'}>
           <button type="button" onClick={() => setRunning(true)}>발표 시작</button>
           <button type="button" onClick={() => setRunning(false)}>일시정지</button>
-          <button type="button" onClick={() => { simRef.current?.reset(); setSnap(simRef.current?.snapshot() ?? null); setStep(0); setRunning(true); }}>반복</button>
+          <button type="button" onClick={() => { faultSeenAt.current = null; simRef.current?.reset(); setSnap(simRef.current?.snapshot() ?? null); setStep(0); setRunning(true); }}>반복</button>
           <button type="button" onClick={() => setOffline((value) => !value)}>{offline ? '지도 그림 사용' : '오프라인 대체'}</button>
           <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}>전체화면</button>
           <label>시연 속도 {pace}
             <input type="range" min={2} max={16} value={pace} onChange={(event) => setPace(Number(event.target.value))} />
           </label>
+          <a href="#/">홈</a>
+          <a href="#/compare">비교</a>
         </div>
-        {offline ? <p>외부 지도 그림을 쓰지 않는 대체 화면입니다. 구역과 드론 위치는 같은 엔진 값입니다.</p> : null}
-        <SimMap snap={snap} satellite={!offline} home={home} faultAt={snap?.drones.find((drone) => drone.lost) ?? null} />
-        <p><a href="#/compare">알고리즘 비교로 이동</a></p>
+        {offline ? <p className="present-offline">외부 지도 그림을 쓰지 않는 대체 화면입니다. 구역과 드론 위치는 같은 엔진 값입니다.</p> : null}
       </main>
     </PublicShell>
   );

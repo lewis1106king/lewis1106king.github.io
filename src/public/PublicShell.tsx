@@ -13,10 +13,12 @@ const LINKS = [
 export default function PublicShell({
   active,
   dark,
+  bare,
   children,
 }: {
   active: string;
   dark?: boolean;
+  bare?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function PublicShell({
 
   return (
     <div className={dark ? 'public-site sim-site' : 'public-site'}>
-      <header className="public-nav">
+      {bare ? null : <header className="public-nav">
         <a className="public-brand" href="#/">TEAM S</a>
         <nav aria-label="소개 메뉴">
           {LINKS.map((link) => (
@@ -44,7 +46,7 @@ export default function PublicShell({
           ))}
         </nav>
         <a className="public-ops" href="#/control">관제센터 접속</a>
-      </header>
+      </header>}
       {children}
     </div>
   );
