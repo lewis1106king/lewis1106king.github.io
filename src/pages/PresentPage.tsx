@@ -1,337 +1,304 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import PublicShell from '../public/PublicShell';
-import SimMap from '../public/SimMap';
-import Sim3D from '../public/Sim3D';
 import { defaultConfig, SearchSim, type SimSnapshot } from '../sim/engine';
+import { CinematicAudio } from '../present/cinematicAudio';
+import { createCinematicWorld } from '../present/cinematicWorld';
+import FallbackStage from '../present/FallbackStage';
+import '../present/cinematic.css';
 
-const STEPS = ['문제 제기', '드론 이륙', '구역 분할', '협력 수색', '모의 장애', '상태 분석', '자동 재배정', '수색 재개', '최종 결과'];
+const SCENES = [
+  '시스템 기동',
+  '수색 과제',
+  '다중 드론 전개',
+  '구역 자동 배정',
+  '협력 수색',
+  '통신 두절',
+  '상태 분석',
+  '자동 재배정',
+  '수색 지속',
+  '임무 결과',
+  '엔딩',
+];
 
-type PaceMode = 'brief' | 'normal' | 'detail';
-const PACE: Record<PaceMode, { steps: number; ms: number }> = {
-  brief: { steps: 9, ms: 180 },
-  normal: { steps: 4, ms: 160 },
-  detail: { steps: 1, ms: 120 },
-};
+const DEMO = defaultConfig({ droneCount: 3, failAtS: 42, failKind: 'lost', failDroneIndex: 0, policy: 'weighted' });
 
-function stepOf(snap: SimSnapshot | null, started: boolean, faultHold: boolean): number {
-  if (!snap || !started) return 0;
-  const lost = snap.drones.some((drone) => drone.lost || drone.fault);
-  if (snap.done) return 8;
-  if (snap.reassignAt !== null && snap.recoverAt !== null) return 7;
-  if (snap.reassignAt !== null) return 6;
-  if (snap.detectAt !== null && !faultHold) return 5;
-  if (faultHold || lost || snap.detectAt !== null) return 4;
-  if (snap.progress.photo > 0.01) return 3;
-  if (snap.drones.some((drone) => drone.partitionId && drone.distanceM > 40)) return 2;
-  if (snap.drones.some((drone) => drone.flying || drone.alt > 2)) return 1;
-  return 0;
+function subtitleOf(scene: number, snap: SimSnapshot | null, baseline: SimSnapshot | null): string {
+  const lost = snap?.drones.find((drone) => drone.lost || drone.fault);
+  const winner = snap?.lastAssign.at(-1);
+  const winnerDrone = winner?.droneId ? snap?.drones.find((drone) => drone.id === winner.droneId) : null;
+  if (scene <= 0) return 'TEAM S 다중 드론 협력 수색 시스템을 시작합니다.';
+  if (scene === 1) return '넓은 수색 지역을 더욱 효율적으로 탐색하려면 여러 드론의 협력이 필요합니다.';
+  if (scene === 2) return 'TEAM S가 다중 드론 협력 수색을 시작합니다.';
+  if (scene === 3) return '하나의 수색 임무를 여러 드론에 나누어 배정합니다.';
+  if (scene === 4) return '각 드론이 담당 구역을 나누어 수색합니다.';
+  if (scene === 5) return `${lost?.callsign ?? '드론'} 통신이 두절되었습니다. 해당 기체의 수색이 멈춥니다.`;
+  if (scene === 6) return '배터리 잔량과 이동 거리 등을 분석하여 미완료 구역을 담당할 드론을 선택합니다.';
+  if (scene === 7) return winnerDrone ? `미완료 수색 구역을 ${winnerDrone.callsign}에 자동으로 재배정합니다.` : '미완료 수색 구역을 정상 드론에 자동으로 재배정합니다.';
+  if (scene === 8) return '일부 드론에 장애가 발생해도 수색 임무를 지속하도록 설계했습니다.';
+  if (scene === 9 && snap) {
+    const photo = (snap.progress.photo * 100).toFixed(1);
+    const ok = snap.progress.photo >= 0.999 && snap.t < DEMO.maxTimeS;
+    const base = baseline ? ` 재배정 없는 비교는 촬영 ${(baseline.progress.photo * 100).toFixed(1)}%, 시뮬 ${baseline.t.toFixed(1)}초입니다.` : '';
+    return ok ? `촬영 완료율 ${photo}%. 모의 실험이 성공 기준을 충족했습니다.${base}` : `촬영 완료율 ${photo}%. 모의 실험이 성공 기준에 못 미칩니다.${base}`;
+  }
+  return '한 대가 멈춰도, 수색은 계속됩니다.';
 }
 
-function captionOf(step: number, snap: SimSnapshot | null): string {
-  const lost = snap?.drones.find((drone) => drone.lost || drone.fault);
-  const handoff = snap?.lastAssign.at(-1);
-  const receiver = handoff?.droneId ? snap?.drones.find((drone) => drone.id === handoff.droneId) : null;
-  if (step === 0) return '넓은 지역의 수색에는 여러 드론의 협력이 필요합니다.';
-  if (step === 1) return 'TEAM S가 다중 드론 협력 수색을 시작합니다.';
-  if (step === 2) return '드론마다 수색 구역을 배정하여 동시에 임무를 수행합니다.';
-  if (step === 3) return '각 드론이 담당 구역을 촬영합니다.';
-  if (step === 4) return '수색 도중 드론 한 대에 장애가 발생했습니다.';
-  if (step === 5) return '시스템이 정상 드론의 상태를 분석합니다.';
-  if (step === 6) return '남은 수색 구역을 정상 드론에 다시 배정합니다.';
-  if (step === 7) return '협력 수색을 다시 이어갑니다.';
-  const photo = Math.round((snap?.progress.photo ?? 0) * 1000) / 10;
-  const success = (snap?.progress.photo ?? 0) >= 0.999;
-  return success ? `촬영 완료율 ${photo}%. 성공 기준을 충족했습니다.` : `촬영 완료율 ${photo}%. 성공 기준 99.9%에 못 미칩니다.`;
+function sceneOf(snap: SimSnapshot | null, started: boolean, opening: number, hold: number | null, ending: boolean): number {
+  if (ending) return 10;
+  if (!started) return opening < 6 ? 0 : 1;
+  if (!snap) return 2;
+  if (snap.done) return 9;
+  if (hold !== null) return hold;
+  if (snap.reassignAt !== null && snap.recoverAt !== null) return 8;
+  if (snap.reassignAt !== null) return 7;
+  if (snap.detectAt !== null) return 6;
+  if (snap.drones.some((drone) => drone.lost || drone.fault)) return 5;
+  if (snap.progress.photo > 0.02) return 4;
+  if (snap.partitions.length && snap.drones.some((drone) => drone.distanceM > 30)) return 3;
+  return 2;
 }
 
 export default function PresentPage() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const simRef = useRef<SearchSim | null>(null);
+  const worldRef = useRef<ReturnType<typeof createCinematicWorld> | null>(null);
+  const audioRef = useRef(new CinematicAudio());
+  const holdUntil = useRef<number | null>(null);
+  const holdScene = useRef<number | null>(null);
+  const seen = useRef({ alloc: false, detect: false, reassign: false, recover: false });
   const [snap, setSnap] = useState<SimSnapshot | null>(null);
+  const [baseline, setBaseline] = useState<SimSnapshot | null>(null);
   const [started, setStarted] = useState(false);
   const [running, setRunning] = useState(false);
-  const [basemap, setBasemap] = useState<'satellite' | 'streets' | 'local'>('satellite');
-  const [view3d, setView3d] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 900);
-  const [quality, setQuality] = useState<'auto' | 'low' | 'normal' | 'high'>('auto');
-  const [paceMode, setPaceMode] = useState<PaceMode>('normal');
+  const [opening, setOpening] = useState(0);
+  const [hold, setHold] = useState<number | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [repeat, setRepeat] = useState(false);
-  const [autoCamera, setAutoCamera] = useState(true);
-  const [controls, setControls] = useState(true);
+  const [showUi, setShowUi] = useState(true);
+  const [fallback, setFallback] = useState(false);
+  const [ready, setReady] = useState(false);
   const [wall, setWall] = useState(0);
-  const [faultHold, setFaultHold] = useState(false);
-  const [touchUi, setTouchUi] = useState(false);
-  const [whyOpen, setWhyOpen] = useState(false);
-  const [legendOpen, setLegendOpen] = useState(false);
-  const [pad, setPad] = useState({ top: 72, bottom: 280 });
-  const stageRef = useRef<HTMLElement | null>(null);
-  const simRef = useRef<SearchSim | null>(null);
   const wallStart = useRef<number | null>(null);
-  const playedMs = useRef(0);
-  const repeatTimer = useRef<number | null>(null);
-  const faultSeenAt = useRef<number | null>(null);
-  const home = defaultConfig().home;
-  const rawStep = stepOf(snap, started, faultHold);
-  const [step, setStep] = useState(0);
-  useEffect(() => {
-    if (rawStep < step) {
-      setStep(rawStep);
-      return undefined;
-    }
-    if (rawStep === step) return undefined;
-    if (rawStep === 8) {
-      setStep(8);
-      return undefined;
-    }
-    const dwell = step >= 3 && rawStep >= 4 ? 900 : 0;
-    const timer = window.setTimeout(() => setStep((current) => Math.min(rawStep, current + 1)), dwell);
-    return () => window.clearTimeout(timer);
-  }, [rawStep, step]);
-  const pace = PACE[paceMode];
+  const played = useRef(0);
+  const scene = sceneOf(snap, started, opening, hold, ending);
+  const lost = snap?.drones.find((drone) => drone.lost || drone.fault) ?? null;
+  const winnerId = snap?.lastAssign.at(-1)?.droneId ?? null;
+  const ranking = snap?.lastAssign.at(-1)?.ranking ?? [];
 
   const boot = () => {
-    const sim = new SearchSim(defaultConfig({ droneCount: 3, failAtS: 24, failKind: 'lost', policy: 'weighted' }));
+    const sim = new SearchSim(DEMO);
     simRef.current = sim;
     setSnap(sim.snapshot());
     setStarted(false);
     setRunning(false);
+    setOpening(0);
+    setHold(null);
+    setEnding(false);
     setWall(0);
+    played.current = 0;
     wallStart.current = null;
-    playedMs.current = 0;
-    if (repeatTimer.current !== null) window.clearTimeout(repeatTimer.current);
-    repeatTimer.current = null;
-    setAutoCamera(true);
-    setFaultHold(false);
-    faultSeenAt.current = null;
+    holdUntil.current = null;
+    holdScene.current = null;
+    seen.current = { alloc: false, detect: false, reassign: false, recover: false };
+    audioRef.current.setRotorLevel(0);
   };
 
   useEffect(() => { boot(); }, []);
 
   useEffect(() => {
-    const media = window.matchMedia('(hover: none), (pointer: coarse)');
-    const sync = () => setTouchUi(media.matches || window.innerWidth <= 1366 || window.innerHeight <= 900);
-    sync();
-    media.addEventListener('change', sync);
-    window.addEventListener('resize', sync);
-    const viewport = window.visualViewport;
-    const onViewport = () => window.dispatchEvent(new Event('resize'));
-    viewport?.addEventListener('resize', onViewport);
-    return () => {
-      media.removeEventListener('change', sync);
-      window.removeEventListener('resize', sync);
-      viewport?.removeEventListener('resize', onViewport);
-    };
+    const base = new SearchSim(defaultConfig({ ...DEMO, reassignEnabled: false }));
+    setBaseline(base.run());
   }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || fallback) return undefined;
+    const probe = document.createElement('canvas');
+    const gl = probe.getContext('webgl') || probe.getContext('experimental-webgl');
+    if (!gl) {
+      setFallback(true);
+      setReady(true);
+      return undefined;
+    }
+    try {
+      const world = createCinematicWorld(canvas, window.innerWidth < 800 ? 'low' : 'normal');
+      worldRef.current = world;
+      world.resize();
+      setReady(true);
+    } catch {
+      setFallback(true);
+      setReady(true);
+      return undefined;
+    }
+    const onResize = () => worldRef.current?.resize();
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      worldRef.current?.dispose();
+      worldRef.current = null;
+    };
+  }, [fallback]);
+
+  useEffect(() => {
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      worldRef.current?.frame({
+        snap,
+        scene,
+        reveal: Math.min(1, opening / 4),
+        winnerId,
+        lostId: lost?.id ?? null,
+      }, dt);
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [snap, scene, opening, winnerId, lost]);
 
   useEffect(() => {
     if (!running) return undefined;
     const timer = window.setInterval(() => {
+      if (!started) {
+        setOpening((value) => {
+          const next = value + 0.2;
+          if (next >= 12) {
+            setStarted(true);
+            audioRef.current.play('rotor');
+          }
+          return next;
+        });
+        if (wallStart.current !== null) setWall((played.current + Date.now() - wallStart.current) / 1000);
+        return;
+      }
+      if (holdUntil.current !== null) {
+        if (Date.now() < holdUntil.current) return;
+        holdUntil.current = null;
+        holdScene.current = null;
+        setHold(null);
+      }
       const sim = simRef.current;
       if (!sim) return;
-      for (let i = 0; i < pace.steps; i += 1) sim.step();
+      for (let i = 0; i < 8; i += 1) sim.step();
       const next = sim.snapshot();
       setSnap(next);
-      if ((next.detectAt !== null || next.drones.some((drone) => drone.lost)) && faultSeenAt.current === null) {
-        faultSeenAt.current = Date.now();
-        setFaultHold(true);
+      audioRef.current.setRotorLevel(next.drones.some((drone) => drone.flying && !drone.lost) ? 0.04 : 0.01);
+      if (next.partitions.length > 0 && next.progress.photo < 0.02 && !seen.current.alloc) {
+        seen.current.alloc = true;
+        holdScene.current = 3;
+        holdUntil.current = Date.now() + 2800;
+        setHold(3);
+      } else if (next.detectAt !== null && !seen.current.detect) {
+        seen.current.detect = true;
+        holdScene.current = 5;
+        holdUntil.current = Date.now() + 3200;
+        setHold(5);
+        audioRef.current.play('alert');
+      } else if (next.reassignAt !== null && !seen.current.reassign && holdUntil.current === null) {
+        seen.current.reassign = true;
+        holdScene.current = 6;
+        holdUntil.current = Date.now() + 4200;
+        setHold(6);
+        audioRef.current.play('analyze');
+      } else if (next.recoverAt !== null && !seen.current.recover && holdUntil.current === null) {
+        seen.current.recover = true;
+        holdScene.current = 7;
+        holdUntil.current = Date.now() + 3600;
+        setHold(7);
+        audioRef.current.play('assign');
       }
-      if (faultSeenAt.current !== null && Date.now() - faultSeenAt.current > 2600) setFaultHold(false);
-      if (wallStart.current !== null) setWall((playedMs.current + Date.now() - wallStart.current) / 1000);
+      if (wallStart.current !== null) setWall((played.current + Date.now() - wallStart.current) / 1000);
       if (next.done) {
-        setFaultHold(false);
-        if (wallStart.current !== null) playedMs.current += Date.now() - wallStart.current;
+        if (wallStart.current !== null) played.current += Date.now() - wallStart.current;
         wallStart.current = null;
         setRunning(false);
-        if (repeat) repeatTimer.current = window.setTimeout(() => start(true), 1200);
+        audioRef.current.play('end');
+        window.setTimeout(() => setEnding(true), 4200);
+        if (repeat) window.setTimeout(() => { boot(); void start(); }, 9000);
       }
-    }, pace.ms);
+    }, 120);
     return () => window.clearInterval(timer);
-  }, [running, pace, repeat]);
+  }, [running, started, repeat]);
 
-  const start = (fromReset = false) => {
-    if (fromReset || snap?.done) boot();
-    setStarted(true);
+  const start = async () => {
+    await audioRef.current.unlock();
+    audioRef.current.setMuted(muted);
+    if (!started && opening === 0) audioRef.current.play('boot');
+    if (snap?.done || ending) boot();
     setRunning(true);
-    setControls(touchUi);
+    setShowUi(false);
     if (wallStart.current === null) wallStart.current = Date.now();
   };
 
   const pause = () => {
     if (wallStart.current !== null) {
-      playedMs.current += Date.now() - wallStart.current;
+      played.current += Date.now() - wallStart.current;
       wallStart.current = null;
-      setWall(playedMs.current / 1000);
+      setWall(played.current / 1000);
     }
     setRunning(false);
+    setShowUi(true);
+    audioRef.current.setRotorLevel(0);
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
-      if (event.code === 'Space') {
-        event.preventDefault();
-        if (running) pause();
-        else start();
-      } else if (event.key === 'f' || event.key === 'F') {
-        event.preventDefault();
-        if (document.fullscreenElement) void document.exitFullscreen();
-        else void document.documentElement.requestFullscreen?.();
-      } else if (event.key === 'Escape' && document.fullscreenElement) {
-        void document.exitFullscreen();
-      } else if (event.key === 'r' || event.key === 'R') {
-        event.preventDefault();
-        boot();
-        window.setTimeout(() => start(true), 0);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [running, snap, wall]);
+  useEffect(() => () => audioRef.current.stop(), []);
 
-  const lostDrone = snap?.drones.find((drone) => drone.lost || drone.fault) ?? null;
-  const handoff = snap?.lastAssign.at(-1) ?? null;
-  const receiver = handoff?.droneId ?? null;
-  const lostCount = snap?.drones.filter((drone) => drone.lost || drone.fault).length ?? 0;
-  const ok = (snap?.drones.length ?? 0) - lostCount;
+  const progress = useMemo(() => Math.min(1, wall / 96), [wall]);
   const photo = ((snap?.progress.photo ?? 0) * 100).toFixed(1);
-  const ranking = handoff?.ranking ?? [];
-
-  const result = useMemo(() => {
-    if (!snap?.done) return null;
-    const success = snap.progress.photo >= 0.999;
-    return { success, photo: snap.progress.photo, time: snap.t };
-  }, [snap]);
-
-  useEffect(() => {
-    const measure = () => {
-      const stage = stageRef.current;
-      if (!stage) return;
-      const top = stage.querySelector('.present-top')?.getBoundingClientRect();
-      const dock = stage.querySelector('.present-dock')?.getBoundingClientRect();
-      setPad({
-        top: Math.round((top?.height ?? 56) + 16),
-        bottom: Math.round((dock?.height ?? 180) + 120),
-      });
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [controls, touchUi, step, whyOpen, legendOpen, result]);
+  const lostCount = snap?.drones.filter((drone) => drone.lost || drone.fault).length ?? 0;
 
   return (
-    <PublicShell active="#/lab" dark bare>
+    <PublicShell active="#/present" dark bare>
       <main
-        ref={stageRef}
-        className="present-stage"
-        onMouseMove={(event) => {
-          if (touchUi) return;
-          const box = event.currentTarget.getBoundingClientRect();
-          setControls(!running || event.clientY > box.bottom - 168);
-        }}
-        onMouseLeave={() => { if (running && !touchUi) setControls(false); }}
+        className={`cine-stage${running ? ' is-playing' : ''}${showUi ? ' show-ui' : ''}`}
+        onPointerDown={() => setShowUi(true)}
       >
-        {view3d ? (
-          <Sim3D
-            snap={snap}
-            followId={step === 4 || step === 5 ? lostDrone?.id ?? null : step >= 6 ? receiver : null}
-            fpv={false}
-            fitArea={step < 3 || step === 8}
-            quality={quality === 'auto' ? (window.innerWidth < 900 ? 'low' : 'normal') : quality}
-            cameraMode={step === 4 || step === 5 ? 'fault' : step === 6 ? 'follow' : step === 3 || step === 7 ? 'chase' : step === 8 ? 'result' : 'overview'}
-            autoCamera={autoCamera}
-            onUserMove={() => setAutoCamera(false)}
-          />
-        ) : (
-          <SimMap
-            snap={snap}
-            satellite={basemap === 'satellite'}
-            basemap={basemap}
-            home={home}
-            faultAt={lostDrone}
-            camera={step === 4 ? 'fault' : 'area'}
-            stage
-            padTop={pad.top}
-            padBottom={Math.max(120, pad.bottom - (window.innerHeight <= 500 ? 40 : 0))}
-            autoCamera={autoCamera}
-            handoffId={step >= 5 ? receiver : null}
-            showHandoff={step >= 5}
-            selectedId={step === 4 ? lostDrone?.id ?? null : receiver}
-            onUserMove={() => setAutoCamera(false)}
-          />
-        )}
-        <header className="present-top">
-          <strong className="present-brand">TEAM S</strong>
-          <span className="present-mode">모의 비행</span>
-          <span>촬영 완료율 {photo}%</span>
-          <span>시뮬 {snap?.t.toFixed(1) ?? '0.0'}초</span>
-          <span className="present-wall">재생 {wall.toFixed(1)}초</span>
-          <span>정상 {ok}</span>
-          <span>장애 {lostCount}</span>
-        </header>
-        <div className="present-dock">
-        <p className="present-caption">{captionOf(step, snap)}</p>
-        <ol className="present-steps" aria-label="발표 단계">
-          {STEPS.map((label, index) => (
-            <li key={label} className={index === step ? 'on' : ''}>{label}</li>
-          ))}
-        </ol>
-        {!autoCamera ? <button type="button" className="present-return" onClick={() => setAutoCamera(true)}>자동 시점으로 복귀</button> : null}
-        {(step === 5 || step === 6) && ranking.length ? (
-          <details className="present-why" open={whyOpen} onToggle={(event) => setWhyOpen(event.currentTarget.open)}>
-            <summary>재배정에 쓴 값</summary>
-            <ul>
-              {ranking.map((row) => (
-                <li key={row.droneId}>{row.droneId} · 배터리 {Math.round(row.battery)}% · 거리 {Number.isFinite(row.distanceM) ? `${Math.round(row.distanceM)}m` : '—'} · 도착 {Number.isFinite(row.etaS) ? `${row.etaS.toFixed(1)}초` : '—'} · 통신 {Math.round(row.link * 100)}%{row.blocked ? ` · ${row.blocked}` : ''}</li>
-              ))}
-            </ul>
-          </details>
+        {!ready ? <div className="cine-load">시연 화면을 준비하는 중입니다.</div> : null}
+        {fallback ? <FallbackStage snap={snap} scene={scene} /> : <canvas ref={canvasRef} className="cine-canvas" />}
+        {fallback ? <p className="cine-fallback-note">3D를 시작하지 못해 같은 시뮬레이션을 2D로 표시합니다. 가상 지형이며 실제 측량 자료가 아닙니다.</p> : null}
+        {scene <= 1 ? (
+          <div className="cine-title">
+            <strong>TEAM S</strong>
+            <span>MULTI-DRONE SEARCH &amp; RESCUE</span>
+            <span>다중 드론 협력 수색·관제 시스템</span>
+          </div>
         ) : null}
-        <details className="present-legend" open={legendOpen} onToggle={(event) => setLegendOpen(event.currentTarget.open)}>
-          <summary>범례</summary>
-          <ul>
-            <li>색 구역: 드론별 담당</li>
-            <li>점선: 예정 경로</li>
-            <li>실선: 지나간 경로</li>
-            <li>채움: 촬영 완료</li>
-          </ul>
-        </details>
-        {result ? (
-          <section className="present-result">
-            <h1>결과 분석</h1>
-            <p>촬영 완료율 {(result.photo * 100).toFixed(1)}%</p>
-            <p>시뮬 경과 {result.time.toFixed(1)}초 · 재생 {wall.toFixed(1)}초</p>
-            <p>{result.success ? '성공 기준 충족' : '성공 기준 미달'} · 기준은 촬영 99.9% 이상</p>
-            <p>모의 실험 결과이며 실제 비행 기록이 아닙니다.</p>
+        <p className="cine-scene">{SCENES[scene]} · 가상 지형 · 실제 비행 아님</p>
+        {(scene === 6 || scene === 7) && ranking.length ? (
+          <ol className="cine-rank">
+            {ranking.map((row) => (
+              <li key={row.droneId}>
+                {row.droneId} · 배터리 {Math.round(row.battery)}% · 거리 {Number.isFinite(row.distanceM) ? `${Math.round(row.distanceM)}m` : '—'} · 도착 {Number.isFinite(row.etaS) ? `${row.etaS.toFixed(0)}초` : '—'} · 통신 {Math.round(row.link * 100)}%{row.droneId === winnerId ? ' · 선택' : ''}{row.blocked ? ` · ${row.blocked}` : ''}
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {scene >= 9 && snap ? (
+          <section className="cine-result">
+            <h1>{scene === 10 ? '한 대가 멈춰도, 수색은 계속됩니다.' : '임무 결과'}</h1>
+            <p>촬영 완료율 {photo}%</p>
+            <p>정상 {(snap.drones.length - lostCount)} · 장애 {lostCount}</p>
+            <p>재배정 {snap.reassignAt === null ? '없음' : `시뮬 ${snap.reassignAt.toFixed(1)}초`}</p>
+            <p>미완료 칸 {snap.cells.filter((cell) => cell.state === 'unsearched' || cell.state === 'in_progress').length}</p>
+            <p>시뮬 {snap.t.toFixed(1)}초 · 재생 {wall.toFixed(1)}초</p>
+            <p>{snap.progress.photo >= 0.999 && snap.t < DEMO.maxTimeS ? '성공 기준 충족' : '성공 기준 미달'}</p>
+            {baseline ? <p>같은 조건의 재배정 없는 비교: 촬영 {(baseline.progress.photo * 100).toFixed(1)}% · 시뮬 {baseline.t.toFixed(1)}초 · {baseline.progress.photo >= 0.999 ? '성공' : '실패'}</p> : null}
+            <p>촬영 완료와 사람의 영상 확인, 실종자 발견은 서로 다른 상태입니다. 이 시연은 촬영 진행만 보여 줍니다.</p>
           </section>
         ) : null}
-        <div className={controls || touchUi ? 'present-controls on' : 'present-controls'}>
-          <button type="button" onClick={() => { if (running) pause(); else start(); }}>{running ? '일시정지' : started ? '재개' : '시작'}</button>
+        <p className="cine-sub">{subtitleOf(scene, snap, baseline)}</p>
+        <div className="cine-bar">
+          <button type="button" onClick={() => { if (running) pause(); else void start(); }}>{running ? '일시정지' : started || opening > 0 ? '재개' : '재생'}</button>
           <button type="button" onClick={() => { boot(); }}>처음부터</button>
-          <a href="#/">발표 종료</a>
-          <details className="present-more">
-            <summary>더보기</summary>
-            <label>재생
-              <select value={paceMode} onChange={(event) => setPaceMode(event.target.value as PaceMode)}>
-                <option value="brief">핵심 · 약 30초</option>
-                <option value="normal">일반 · 약 1분</option>
-                <option value="detail">상세 · 약 3분</option>
-              </select>
-            </label>
-            <button type="button" onClick={() => setRepeat((value) => !value)}>{repeat ? '자동 반복 켜짐' : '자동 반복 꺼짐'}</button>
-            <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}>전체화면</button>
-            <button type="button" onClick={() => setBasemap((value) => value === 'satellite' ? 'streets' : value === 'streets' ? 'local' : 'satellite')}>
-              {basemap === 'satellite' ? '위성 지도' : basemap === 'streets' ? '기본 지도' : '로컬 도식'}
-            </button>
-            <button type="button" onClick={() => setAutoCamera((value) => !value)}>{autoCamera ? '자동 카메라 켜짐' : '자동 카메라 꺼짐'}</button>
-            <button type="button" onClick={() => setView3d((value) => !value)}>{view3d ? '2D 지도' : '3D 보기'}</button>
-            <label>화질
-              <select value={quality} onChange={(event) => setQuality(event.target.value as 'auto' | 'low' | 'normal' | 'high')}>
-                <option value="auto">자동</option>
-                <option value="low">저사양</option>
-                <option value="normal">일반</option>
-                <option value="high">고품질</option>
-              </select>
-            </label>
-          </details>
-        </div>
+          <input aria-label="재생 진행" type="range" min={0} max={100} value={Math.round(progress * 100)} readOnly />
+          <button type="button" onClick={() => { const next = !muted; setMuted(next); audioRef.current.setMuted(next); }}>{muted ? '음소거 해제' : '음소거'}</button>
+          <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.().catch(() => undefined); }}>전체화면</button>
+          <button type="button" onClick={() => setRepeat((value) => !value)}>{repeat ? '반복 켜짐' : '반복 꺼짐'}</button>
+          <a href="#/">시연 종료</a>
         </div>
       </main>
     </PublicShell>
