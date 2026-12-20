@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 const LINKS = [
   { href: '#/', label: '홈' },
@@ -21,6 +21,7 @@ export default function PublicShell({
   bare?: boolean;
   children: ReactNode;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
     const previousNight = root.dataset.night;
@@ -40,9 +41,10 @@ export default function PublicShell({
     <div className={dark ? 'public-site sim-site' : 'public-site'}>
       {bare ? null : <header className="public-nav">
         <a className="public-brand" href="#/">TEAM S</a>
-        <nav aria-label="소개 메뉴">
+        <button type="button" className="public-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>{menuOpen ? '메뉴 닫기' : '메뉴'}</button>
+        <nav aria-label="소개 메뉴" className={menuOpen ? 'open' : ''}>
           {LINKS.map((link) => (
-            <a key={link.href} href={link.href} className={active === link.href ? 'on' : ''}>{link.label}</a>
+            <a key={link.href} href={link.href} className={active === link.href ? 'on' : ''} onClick={() => setMenuOpen(false)}>{link.label}</a>
           ))}
         </nav>
         <a className="public-ops" href="#/control">관제센터 접속</a>

@@ -46,14 +46,40 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .local-map { background: #132033; }
 .local-map .leaflet-tile-pane { display: none; }
 @media (prefers-reduced-motion: reduce) { .sim-drone .rotor { animation: none; } }
-@media (max-width: 720px) {
-  .present-top { font-size: 12px; padding: 8px 10px; gap: 6px 10px; }
-  .present-controls { top: 78px; bottom: auto; max-height: 34vh; overflow: auto; }
-  .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { bottom: 196px; font-size: 20px; }
-  .present-steps { bottom: 28px; }
-  .present-steps li { font-size: 11px; padding: 3px 6px; }
-  .present-why { top: auto; bottom: 168px; right: 8px; }
-  .present-result { top: 46%; }
+.present-legend { position: absolute; left: 12px; top: 64px; z-index: 1200; max-width: min(220px, calc(100% - 24px)); color: #e2e8f0; background: rgba(7, 11, 20, 0.78); border-radius: 12px; padding: 4px 8px; }
+.present-legend summary, .present-why summary { cursor: pointer; min-height: 44px; min-width: 44px; padding: 0 8px; display: flex; align-items: center; font-size: 14px; }
+.present-legend ul, .present-why ul { margin: 0 0 8px; padding-left: 16px; font-size: 13px; }
+.present-why { position: absolute; top: 64px; right: 12px; z-index: 1200; width: min(320px, calc(100% - 24px)); padding: 4px 10px; border-radius: 12px; background: rgba(7, 11, 20, 0.78); color: #e2e8f0; }
+.present-stage { padding: 0; }
+.present-top { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); }
+.present-controls button, .present-controls a, .present-controls select, .present-return { min-height: 44px; min-width: 44px; }
+@media (max-width: 1366px), (hover: none), (pointer: coarse) {
+  .present-controls { opacity: 1; pointer-events: auto; left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; max-height: none; overflow: visible; flex-wrap: wrap; }
+  .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { bottom: calc(118px + env(safe-area-inset-bottom)); font-size: 18px; }
+  .present-steps { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .present-return { bottom: calc(168px + env(safe-area-inset-bottom)); min-height: 44px; }
+  .present-legend { top: calc(56px + env(safe-area-inset-top)); }
+  .present-why { top: calc(56px + env(safe-area-inset-top)); }
+}
+@media (max-width: 720px), (max-height: 500px) {
+  .present-brand, .present-mode, .present-wall { display: none; }
+  .present-top { font-size: 13px; gap: 6px 10px; padding-bottom: 8px; }
+  .present-steps li:not(.on) { display: none; }
+  .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { font-size: 16px; width: calc(100% - 20px); }
+  .present-legend, .present-why { max-width: calc(100% - 16px); }
+  .present-result { width: calc(100% - 24px); top: 42%; }
+}
+.present-more { display: contents; }
+.present-more summary { display: none; }
+@media (max-width: 720px), (max-height: 500px) {
+  .present-more { display: block; position: relative; }
+  .present-more summary { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 999px; background: #111c2e; border: 1px solid #263449; color: #e2e8f0; }
+  .present-more[open] { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+}
+@media (max-height: 500px) {
+  .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { bottom: calc(64px + env(safe-area-inset-bottom)); font-size: 15px; }
+  .present-steps { display: none; }
+  .present-legend, .present-why { top: calc(44px + env(safe-area-inset-top)); }
 }
 .dim-sat .leaflet-tile-pane { filter: brightness(0.48) saturate(0.42) contrast(1.08); }
 .fault-pulse { animation: fault-pulse 1.2s ease-out infinite; }
@@ -85,7 +111,10 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .present-steps { max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; }
 .present-steps li { padding: 4px 8px; border-radius: 99px; background: rgba(15, 23, 42, 0.72); color: #cbd5e1; font-size: 12px; }
 .present-steps li.on { background: #f8fafc; color: #0b1220; font-weight: 800; }
-.present-controls { position: absolute; left: 18px; right: 18px; bottom: 148px; z-index: 810; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-radius: 16px; background: rgba(7, 11, 20, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+.present-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1200; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); pointer-events: none; }
+.present-dock > * { pointer-events: auto; }
+.present-dock .present-caption, .present-dock .present-steps, .present-dock .present-controls, .present-dock .present-return { position: static; transform: none; left: auto; right: auto; bottom: auto; }
+.present-controls { position: absolute; left: 18px; right: 18px; bottom: 148px; z-index: 810; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 10px; border-radius: 16px; background: rgba(7, 11, 20, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
 .present-controls.on { opacity: 1; pointer-events: auto; }
 .present-controls button, .present-controls a { background: #111c2e; color: #e2e8f0; border: 1px solid #263449; border-radius: 999px; padding: 8px 12px; text-decoration: none; }
 .present-controls label { color: #e2e8f0; display: flex; gap: 8px; align-items: center; }
@@ -166,4 +195,54 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 }
 @media (prefers-reduced-motion: reduce) {
   .story-steps article { transition: none; }
+}
+.public-menu { display: none !important; min-width: 44px; }
+.public-nav { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(16px + env(safe-area-inset-left)); padding-right: calc(16px + env(safe-area-inset-right)); }
+.public-nav a, .public-ops, .public-menu, .btn-solid, .btn-line, .sim-controls button, .scenario-row button, .sim-page button, .sim-page select, .plain button, .plain select, .plain a.btn-solid, .plain a.btn-line {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.public-foot { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.plain, .sim-page, .compare, .band, .story, .hero { max-width: 100%; }
+.plain a, .sim-page a, .guide a, p a { display: inline-flex; align-items: center; min-height: 44px; }
+.sim-page summary, .plain summary { min-height: 44px; display: flex; align-items: center; }
+.leaflet-control-attribution a { display: inline-flex; align-items: center; min-height: 44px; }
+.leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; }
+.plain table, .sim-page table { display: block; overflow: visible; }
+@media (max-width: 900px) {
+  .public-menu { display: inline-flex !important; margin-left: auto; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #0B1220; font-weight: 700; min-width: 44px; }
+  .sim-site .public-menu { background: #111c2e; color: #e2e8f0; border-color: #263449; }
+  .public-nav nav { display: none; width: 100%; flex-direction: column; }
+  .public-nav nav.open { display: flex; }
+  .public-ops { margin-left: 0; }
+  .hero, .band, .story, .plain, .sim-page { padding-left: 16px; padding-right: 16px; }
+  .hero-sim .sim-map, .story-map .sim-map { height: min(42dvh, 360px); }
+  .sim-stage .sim-map, .compare-pane .sim-map { height: min(46dvh, 420px); }
+  .scenario-row { grid-template-columns: 1fr 1fr; }
+  .plain th, .plain td, .sim-page th, .sim-page td { display: block; width: 100%; white-space: normal; }
+}
+@media (max-width: 520px) {
+  .scenario-row { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 36px; }
+}
+.present-dock .present-caption,
+.present-dock .present-steps,
+.present-dock .present-controls,
+.present-dock .present-return {
+  position: static !important;
+  transform: none !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+}
+.present-stage:has(.present-result) .present-caption,
+.present-stage:has(.present-result) .present-legend { display: none; }
+.present-result { top: auto; bottom: 168px; transform: translateX(-50%); max-height: 36dvh; overflow: auto; }
+.shell-nav { max-width: 100%; }
+@media (max-width: 700px) {
+  .shell-nav { gap: 4px; }
+  .shell-nav a { font-size: 13px; padding: 0 6px; }
 }

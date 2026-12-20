@@ -654,7 +654,8 @@ html[data-night="1"] .mode-pill.hw { background: #1d3328; color: #b7dcc6; }
 .ops-left, .ops-right { border-right: 1px solid var(--line); padding: 8px; }
 .ops-map, .ops-map .map-frame, .ops-map .map-canvas { height: 100%; min-height: 0; }
 .ops-bottom { border-top: 1px solid var(--line); padding: 6px 8px; }
-.ops-fold { border: 0; background: transparent; color: var(--muted); font-weight: 700; }
+.ops-fold { border: 0; background: transparent; color: var(--muted); font-weight: 700; min-width: 44px; min-height: 44px; }
+.ops-pane select, .ops select, .map-tools button, .mission-ops button { min-height: 44px; min-width: 44px; }
 .ops-drawer { display: none; }
 .home { background: var(--bg); color: var(--ink); }
 .home-nav { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; }
@@ -682,16 +683,36 @@ html[data-night="1"] .mode-pill.hw { background: #1d3328; color: #b7dcc6; }
 .wizard-steps button { border: 1px solid var(--line); background: var(--card); min-height: 36px; padding: 0 8px; }
 .wizard-steps button.on { border-color: var(--blue); }
 .wizard label, .ops-pane label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
-.wizard input, .wizard select, .ops-pane input, .ops-pane select { min-height: 36px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.wizard input, .wizard select, .ops-pane input, .ops-pane select { min-height: 44px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.shell, .flow, .workspace, .ops, .mission-ops { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.shell-nav { padding-top: calc(8px + env(safe-area-inset-top)); }
+.shell-nav a, .shell-theme, .btn, .ops-fold, .ops-drawer-tabs button, .wizard-steps button, .text-link, .press {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.digits input { min-height: 44px; min-width: 44px; }
+@media (max-width: 980px), (max-height: 520px) {
+  .ops-main { grid-template-columns: 1fr !important; }
+  .ops-left, .ops-right, .ops-bottom { display: none; }
+  .ops-drawer { display: grid; grid-template-rows: auto minmax(0, 28dvh); border-top: 1px solid var(--line); background: var(--card); }
+  .ops-drawer-tabs { display: flex; }
+  .ops-drawer-tabs button { flex: 1; min-height: 44px; border: 0; background: transparent; }
+  .ops-drawer-tabs button.on { color: var(--blue); }
+  .ops-drawer-body { overflow: auto; padding: 8px; }
+  .ops, .shell-body .ops, .mission-ops .ops { height: auto; min-height: calc(100dvh - 84px); }
+  .ops-map, .ops-map .map-frame, .ops-map .map-canvas { min-height: 42dvh; height: 42dvh; }
+}
 @media (max-width: 800px) {
   .ops-main { grid-template-columns: 1fr !important; }
   .ops-left, .ops-right, .ops-bottom { display: none; }
   .ops-drawer { display: grid; grid-template-rows: auto minmax(0, 34dvh); border-top: 1px solid var(--line); background: var(--card); }
   .ops-drawer-tabs { display: flex; }
-  .ops-drawer-tabs button { flex: 1; min-height: 40px; border: 0; background: transparent; }
+  .ops-drawer-tabs button { flex: 1; min-height: 44px; border: 0; background: transparent; }
   .ops-drawer-tabs button.on { color: var(--blue); }
   .ops-drawer-body { overflow: auto; padding: 8px; }
 }
+.ops select, .ops-pane select, .shell select { min-height: 44px; }
 .workspace, .analytics, .split-page { padding: 20px 16px 40px; display: grid; gap: 14px; align-content: start; }
 .workspace h1, .analytics h1 { font-size: 28px; letter-spacing: -0.03em; }
 .kicker { color: var(--blue); font-size: 12px; font-weight: 800; }
@@ -702,7 +723,7 @@ html[data-night="1"] .mode-pill.hw { background: #1d3328; color: #b7dcc6; }
 .split-page { grid-template-columns: minmax(0, 1fr) 280px; }
 .table-wrap { overflow: auto; border: 1px solid var(--line); }
 .analytics table, .table-wrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.analytics th, .analytics td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; white-space: nowrap; }
+.analytics th, .analytics td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; white-space: normal; }
 .evidence-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .evidence-grid img { width: 100%; height: 120px; object-fit: cover; }
 .confirm-inline { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); }

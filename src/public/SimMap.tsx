@@ -49,6 +49,8 @@ export default function SimMap({
   onPick,
   camera = 'area',
   stage = false,
+  padTop,
+  padBottom,
   basemap,
   autoCamera = true,
   selectedId = null,
@@ -63,6 +65,8 @@ export default function SimMap({
   onPick?: (point: { lat: number; lng: number }) => void;
   camera?: 'area' | 'fault';
   stage?: boolean;
+  padTop?: number;
+  padBottom?: number;
   basemap?: 'satellite' | 'streets' | 'local';
   autoCamera?: boolean;
   selectedId?: string | null;
@@ -91,7 +95,7 @@ export default function SimMap({
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
-    const map = L.map(host.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, zoomSnap: 0, zoomDelta: 0.25 });
+    const map = L.map(host.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false, touchZoom: true, dragging: true, zoomSnap: 0, zoomDelta: 0.25 });
     map.setView([home.lat, home.lng], 16);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
@@ -100,6 +104,9 @@ export default function SimMap({
     map.on('zoomstart', (event) => {
       if ((event as L.LeafletEvent & { originalEvent?: Event }).originalEvent) onUserMoveRef.current?.();
     });
+    host.current.addEventListener('touchstart', (event) => {
+      if (event.touches.length > 1) onUserMoveRef.current?.();
+    }, { passive: true });
     setMapReady(true);
     let frame = 0;
     const tick = () => {
@@ -330,7 +337,7 @@ export default function SimMap({
       }
     }
     const bounds = areaBounds(snap, home);
-    const key = `${camera}:${autoCamera ? 'auto' : 'hold'}:${camera === 'fault' && faultAt ? `${faultAt.lat.toFixed(5)},${faultAt.lng.toFixed(5)}` : 'area'}:${Math.round(map.getSize().x)}`;
+    const key = `${camera}:${autoCamera ? 'auto' : 'hold'}:${camera === 'fault' && faultAt ? `${faultAt.lat.toFixed(5)},${faultAt.lng.toFixed(5)}` : 'area'}:${Math.round(map.getSize().x)}x${Math.round(map.getSize().y)}:${padTop ?? 0}x${padBottom ?? 0}`;
     if (autoCamera && bounds.isValid() && fitted.current !== key) {
       map.invalidateSize();
       const focus = camera === 'fault' && faultAt ? L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast()) : bounds;
@@ -344,14 +351,14 @@ export default function SimMap({
       map.flyToBounds(focus.pad(camera === 'fault' ? 0.18 : 0.03), {
         duration: 1.1,
         easeLinearity: 0.18,
-        paddingTopLeft: stage ? [36, 88] : [24, 24],
-        paddingBottomRight: stage ? [36, window.innerWidth <= 720 ? 300 : 340] : [24, 24],
+        paddingTopLeft: stage ? [28, padTop ?? 72] : [24, 24],
+        paddingBottomRight: stage ? [28, padBottom ?? 280] : [24, 24],
         maxZoom: camera === 'fault' ? 17 : 19,
       });
       fitted.current = key;
       host.current?.setAttribute('data-fit', key);
     }
-  }, [snap, faultAt, home.lat, home.lng, mapReady, camera, autoCamera, selectedId, handoffId, showHandoff, stage]);
+  }, [snap, faultAt, home.lat, home.lng, mapReady, camera, autoCamera, selectedId, handoffId, showHandoff, stage, padTop, padBottom]);
 
   return (
     <div className="sim-map-wrap">

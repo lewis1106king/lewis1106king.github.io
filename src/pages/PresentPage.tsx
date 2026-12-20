@@ -56,6 +56,11 @@ export default function PresentPage() {
   const [controls, setControls] = useState(true);
   const [wall, setWall] = useState(0);
   const [faultHold, setFaultHold] = useState(false);
+  const [touchUi, setTouchUi] = useState(false);
+  const [whyOpen, setWhyOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [pad, setPad] = useState({ top: 72, bottom: 280 });
+  const stageRef = useRef<HTMLElement | null>(null);
   const simRef = useRef<SearchSim | null>(null);
   const wallStart = useRef<number | null>(null);
   const faultSeenAt = useRef<number | null>(null);
@@ -77,6 +82,22 @@ export default function PresentPage() {
   };
 
   useEffect(() => { boot(); }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia('(hover: none), (pointer: coarse)');
+    const sync = () => setTouchUi(media.matches || window.innerWidth <= 1366 || window.innerHeight <= 900);
+    sync();
+    media.addEventListener('change', sync);
+    window.addEventListener('resize', sync);
+    const viewport = window.visualViewport;
+    const onViewport = () => window.dispatchEvent(new Event('resize'));
+    viewport?.addEventListener('resize', onViewport);
+    return () => {
+      media.removeEventListener('change', sync);
+      window.removeEventListener('resize', sync);
+      viewport?.removeEventListener('resize', onViewport);
+    };
+  }, []);
 
   useEffect(() => {
     if (!running) return undefined;
@@ -104,7 +125,7 @@ export default function PresentPage() {
     if (fromReset || snap?.done) boot();
     setStarted(true);
     setRunning(true);
-    setControls(false);
+    setControls(touchUi);
     if (wallStart.current === null) wallStart.current = Date.now() - wall * 1000;
   };
 
@@ -146,15 +167,33 @@ export default function PresentPage() {
     return { success, photo: snap.progress.photo, time: snap.t };
   }, [snap]);
 
+  useEffect(() => {
+    const measure = () => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      const top = stage.querySelector('.present-top')?.getBoundingClientRect();
+      const dock = stage.querySelector('.present-dock')?.getBoundingClientRect();
+      setPad({
+        top: Math.round((top?.height ?? 56) + 16),
+        bottom: Math.round((dock?.height ?? 180) + 120),
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [controls, touchUi, step, whyOpen, legendOpen, result]);
+
   return (
     <PublicShell active="#/lab" dark bare>
       <main
+        ref={stageRef}
         className="present-stage"
         onMouseMove={(event) => {
+          if (touchUi) return;
           const box = event.currentTarget.getBoundingClientRect();
           setControls(!running || event.clientY > box.bottom - 168);
         }}
-        onMouseLeave={() => { if (running) setControls(false); }}
+        onMouseLeave={() => { if (running && !touchUi) setControls(false); }}
       >
         {view3d ? (
           <Sim3D snap={snap} followId={null} fpv={false} fitArea />
@@ -167,6 +206,8 @@ export default function PresentPage() {
             faultAt={lostDrone}
             camera={step === 4 ? 'fault' : 'area'}
             stage
+            padTop={pad.top}
+            padBottom={pad.bottom}
             autoCamera={autoCamera}
             handoffId={step >= 5 ? receiver : null}
             showHandoff={step >= 5}
@@ -175,14 +216,15 @@ export default function PresentPage() {
           />
         )}
         <header className="present-top">
-          <strong>TEAM S</strong>
-          <span>모의 비행</span>
+          <strong className="present-brand">TEAM S</strong>
+          <span className="present-mode">모의 비행</span>
           <span>촬영 완료율 {photo}%</span>
           <span>시뮬 {snap?.t.toFixed(1) ?? '0.0'}초</span>
-          <span>재생 {wall.toFixed(1)}초</span>
+          <span className="present-wall">재생 {wall.toFixed(1)}초</span>
           <span>정상 {ok}</span>
           <span>장애 {lostCount}</span>
         </header>
+        <div className="present-dock">
         <p className="present-caption">{captionOf(step, snap)}</p>
         <ol className="present-steps" aria-label="발표 단계">
           {STEPS.map((label, index) => (
@@ -191,15 +233,24 @@ export default function PresentPage() {
         </ol>
         {!autoCamera ? <button type="button" className="present-return" onClick={() => setAutoCamera(true)}>자동 시점으로 복귀</button> : null}
         {step === 5 && ranking.length ? (
-          <aside className="present-why">
-            <p>재배정에 쓴 값</p>
+          <details className="present-why" open={whyOpen} onToggle={(event) => setWhyOpen(event.currentTarget.open)}>
+            <summary>재배정에 쓴 값</summary>
             <ul>
               {ranking.map((row) => (
                 <li key={row.droneId}>{row.droneId} · 배터리 {Math.round(row.battery)}% · 거리 {Number.isFinite(row.distanceM) ? `${Math.round(row.distanceM)}m` : '—'} · 도착 {Number.isFinite(row.etaS) ? `${row.etaS.toFixed(1)}초` : '—'} · 통신 {Math.round(row.link * 100)}%{row.blocked ? ` · ${row.blocked}` : ''}</li>
               ))}
             </ul>
-          </aside>
+          </details>
         ) : null}
+        <details className="present-legend" open={legendOpen} onToggle={(event) => setLegendOpen(event.currentTarget.open)}>
+          <summary>범례</summary>
+          <ul>
+            <li>색 구역: 드론별 담당</li>
+            <li>점선: 예정 경로</li>
+            <li>실선: 지나간 경로</li>
+            <li>채움: 촬영 완료</li>
+          </ul>
+        </details>
         {result ? (
           <section className="present-result">
             <h1>결과 분석</h1>
@@ -209,25 +260,29 @@ export default function PresentPage() {
             <p>모의 실험 결과이며 실제 비행 기록이 아닙니다.</p>
           </section>
         ) : null}
-        <div className={controls ? 'present-controls on' : 'present-controls'}>
+        <div className={controls || touchUi ? 'present-controls on' : 'present-controls'}>
           <button type="button" onClick={() => start()}>{started && !running ? '재개' : '시작'}</button>
           <button type="button" onClick={() => setRunning(false)}>일시정지</button>
           <button type="button" onClick={() => { boot(); }}>처음부터</button>
-          <label>재생
-            <select value={paceMode} onChange={(event) => setPaceMode(event.target.value as PaceMode)}>
-              <option value="brief">핵심 · 약 30초</option>
-              <option value="normal">일반 · 약 1분</option>
-              <option value="detail">상세 · 약 3분</option>
-            </select>
-          </label>
-          <button type="button" onClick={() => setRepeat((value) => !value)}>{repeat ? '자동 반복 켜짐' : '자동 반복 꺼짐'}</button>
-          <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}>전체화면</button>
-          <button type="button" onClick={() => setBasemap((value) => value === 'satellite' ? 'streets' : value === 'streets' ? 'local' : 'satellite')}>
-            {basemap === 'satellite' ? '위성 지도' : basemap === 'streets' ? '기본 지도' : '로컬 도식'}
-          </button>
-          <button type="button" onClick={() => setAutoCamera((value) => !value)}>{autoCamera ? '자동 카메라 켜짐' : '자동 카메라 꺼짐'}</button>
-          <button type="button" onClick={() => setView3d((value) => !value)}>{view3d ? '2D 지도' : '3D 보기'}</button>
           <a href="#/">발표 종료</a>
+          <details className="present-more">
+            <summary>더보기</summary>
+            <label>재생
+              <select value={paceMode} onChange={(event) => setPaceMode(event.target.value as PaceMode)}>
+                <option value="brief">핵심 · 약 30초</option>
+                <option value="normal">일반 · 약 1분</option>
+                <option value="detail">상세 · 약 3분</option>
+              </select>
+            </label>
+            <button type="button" onClick={() => setRepeat((value) => !value)}>{repeat ? '자동 반복 켜짐' : '자동 반복 꺼짐'}</button>
+            <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}>전체화면</button>
+            <button type="button" onClick={() => setBasemap((value) => value === 'satellite' ? 'streets' : value === 'streets' ? 'local' : 'satellite')}>
+              {basemap === 'satellite' ? '위성 지도' : basemap === 'streets' ? '기본 지도' : '로컬 도식'}
+            </button>
+            <button type="button" onClick={() => setAutoCamera((value) => !value)}>{autoCamera ? '자동 카메라 켜짐' : '자동 카메라 꺼짐'}</button>
+            <button type="button" onClick={() => setView3d((value) => !value)}>{view3d ? '2D 지도' : '3D 보기'}</button>
+          </details>
+        </div>
         </div>
       </main>
     </PublicShell>
