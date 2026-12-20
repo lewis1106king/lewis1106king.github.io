@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { defaultConfig, SearchSim } from '../sim/engine';
-// 개선 전 수치는 같은 시드 20261219의 개선 전 실행에서 측정했다.
 import { mean, metricsOf, stdev } from '../sim/metrics';
 import PublicShell from '../public/PublicShell';
 
@@ -101,7 +100,7 @@ export default function BenchPage() {
           }
           setLive(`결정론 실험 촬영 평균 ${(mean(fixed) * 100).toFixed(1)}% · 표준편차 ${(stdev(fixed) * 100).toFixed(1)}% · n=${fixed.length}. 무작위 실험 촬영 평균 ${(mean(random) * 100).toFixed(1)}% · 표준편차 ${(stdev(random) * 100).toFixed(1)}% · n=${random.length}. 무작위 실험은 시드가 장애 시각, 대상 기체, 바람, 통신 손실, 초기 배터리를 바꿉니다.`);
         }}>결정론과 무작위 실험 비교</button>
-        <p>10대 실패 원인: 촬영이 99.9%에 못 미치면 성공이 아닙니다. 분할 폭을 카메라 화각 이상으로 막아도 이웃 경로의 촬영 범위가 겹치고, 장애 기체의 남은 칸이 제한 시간 안에 다 촬영되지 않으면 실패로 남습니다. 성공 기준은 그대로입니다.</p>
+        <p>개선 전 10대 통신두절은 촬영이 99.9%에 못 미쳐 실패했습니다. 남은 칸은 장애 기체 구역이 아니라 다른 구역에 있었고, 배터리 소진과 시간초과는 원인이 아니었습니다. 비행이 멈춘 뒤 미촬영 칸 중심을 다시 지나게 했습니다. 성공 기준은 그대로입니다.</p>
         <button type="button" className="btn-line" onClick={() => {
           const run = (battery: number, scale: number) => {
             const area = defaultConfig().area.map((point) => ({ lat: 37.5021 + (point.lat - 37.5021) * scale, lng: 127.003 + (point.lng - 127.003) * scale }));
@@ -125,7 +124,17 @@ export default function BenchPage() {
             <tr><td>중복</td><td>15.3%</td><td>80.1%</td></tr>
           </tbody>
         </table>
-        <p>10대 통신 두절에서 최근접 촬영 50.6%, 가중치 92.9%, 성공률 0%인 이유는 촬영이 99.9%에 못 미치기 때문입니다. 표준편차가 0에 가까운 것은 시드가 달라도 같은 구역과 같은 경로 계산이 반복되기 때문입니다. 장애 시각만 시드에 따라 조금 달라집니다.</p>
+        <table>
+          <thead><tr><th>개선 후 10대 통신두절, 시드 20261219</th><th>최근접</th><th>가중치</th></tr></thead>
+          <tbody>
+            <tr><td>촬영</td><td>100.0%</td><td>100.0%</td></tr>
+            <tr><td>미촬영 칸</td><td>0 / 168</td><td>0 / 168</td></tr>
+            <tr><td>시간</td><td>761.5초</td><td>363.0초</td></tr>
+            <tr><td>중복</td><td>11.9%</td><td>74.4%</td></tr>
+            <tr><td>결과</td><td>촬영 완료</td><td>촬영 완료</td></tr>
+          </tbody>
+        </table>
+        <p>개선 후 같은 시드에서 10대 통신두절은 촬영 100%로 성공했습니다. 1대는 유일한 기체가 멈추면 다시 비행할 기체가 없어 촬영 약 5.8%로 실패합니다. 표준편차가 0에 가까운 것은 시드가 달라도 같은 구역과 같은 경로 계산이 반복되기 때문입니다.</p>
         <p className="notice">아래 숫자는 실제 비행 결과가 아닙니다. 같은 조건의 시뮬레이션을 여러 번 돌린 측정값입니다.</p>
         {error ? <p role="alert">{error}</p> : null}
         {!report && !error ? <p>측정 결과를 불러오는 중입니다.</p> : null}
@@ -149,7 +158,7 @@ export default function BenchPage() {
                 </article>
               ))}
             </div>
-            <p>10대에서 촬영이 끝나지 않거나 시간이 넘치면 성공으로 세지 않습니다. 구역을 잘게 나누면 이웃 드론의 카메라 범위가 겹칠 수 있습니다.</p>
+            <p>촬영이 99.9%에 못 미치거나 시간이 넘치면 성공으로 세지 않습니다. 구역을 잘게 나누면 이웃 드론의 카메라 범위가 겹칠 수 있습니다.</p>
             <p>
               <button type="button" className="btn-line" onClick={() => {
                 const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
