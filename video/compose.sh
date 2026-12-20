@@ -87,9 +87,9 @@ drawbox=x=170:y=460:w=270:h=16:color=0xC084FC:t=fill:enable='between(t,45,60)',\
 drawtext=fontfile=${FONT}:text='통신':fontsize=24:fontcolor=white:x=90:y=494:enable='between(t,45,60)',\
 drawbox=x=170:y=500:w=301:h=16:color=0xC084FC:t=fill:enable='between(t,45,60)',\
 drawtext=fontfile=${FONT}:text='재배정 없음':fontsize=34:fontcolor=white:x=120:y=70:box=1:boxcolor=black@0.55:boxborderw=10:enable='between(t,75,85)',\
-drawtext=fontfile=${FONT}:text='촬영 81.5%  ·  미완료 31칸':fontsize=28:fontcolor=white:x=120:y=120:box=1:boxcolor=black@0.55:boxborderw=8:enable='between(t,75,85)',\
+drawtext=fontfile=${FONT}:expansion=none:text='촬영 81.5%  ·  미완료 31칸':fontsize=28:fontcolor=white:x=120:y=120:box=1:boxcolor=black@0.55:boxborderw=8:enable='between(t,75,85)',\
 drawtext=fontfile=${FONT}:text='TEAM S':fontsize=34:fontcolor=white:x=w-420:y=70:box=1:boxcolor=black@0.55:boxborderw=10:enable='between(t,75,85)',\
-drawtext=fontfile=${FONT}:text='촬영 100%  ·  미완료 0칸':fontsize=28:fontcolor=white:x=w-520:y=120:box=1:boxcolor=black@0.55:boxborderw=8:enable='between(t,75,85)',\
+drawtext=fontfile=${FONT}:expansion=none:text='촬영 100%  ·  미완료 0칸':fontsize=28:fontcolor=white:x=w-520:y=120:box=1:boxcolor=black@0.55:boxborderw=8:enable='between(t,75,85)',\
 drawtext=fontfile=${FONT}:text='TEAM S':fontsize=68:fontcolor=white:x=(w-text_w)/2:y=70:shadowcolor=black@0.65:shadowx=2:shadowy=2:enable='between(t,85,90)',\
 drawtext=fontfile=${FONT}:text='한 대가 멈춰도, 수색은 계속됩니다.':fontsize=40:fontcolor=white:x=(w-text_w)/2:y=150:shadowcolor=black@0.65:shadowx=2:shadowy=2:enable='between(t,85,90)',\
 drawtext=fontfile=${FONT}:text='다중 드론 협력 수색·관제 시스템':fontsize=32:fontcolor=white:x=(w-text_w)/2:y=210:shadowcolor=black@0.65:shadowx=2:shadowy=2:enable='between(t,85,90)',\
