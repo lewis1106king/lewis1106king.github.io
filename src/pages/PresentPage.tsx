@@ -4,6 +4,7 @@ import '../present/player.css';
 const VIDEO_SRC = `${import.meta.env.BASE_URL}media/teams-intro.mp4`;
 const VIDEO_SRC_720 = `${import.meta.env.BASE_URL}media/teams-intro-720.mp4`;
 const POSTER = `${import.meta.env.BASE_URL}media/teams-intro-poster.jpg`;
+const CAPTIONS = `${import.meta.env.BASE_URL}media/teams-intro.ko.vtt`;
 
 function preferredVideoSrc() {
   if (typeof window === 'undefined') return VIDEO_SRC;
@@ -19,7 +20,7 @@ export default function PresentPage() {
   const [progress, setProgress] = useState(0);
   const [showUi, setShowUi] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [videoSrc] = useState(preferredVideoSrc);
+  const [videoSrc, setVideoSrc] = useState(preferredVideoSrc);
 
   const reveal = () => {
     setShowUi(true);
@@ -29,8 +30,38 @@ export default function PresentPage() {
     }, 2800);
   };
 
-  useEffect(() => () => {
-    if (hideTimer.current) window.clearTimeout(hideTimer.current);
+  useEffect(() => {
+    document.title = 'TEAM S 기술 소개 영상';
+    return () => {
+      if (hideTimer.current) window.clearTimeout(hideTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const video = videoRef.current;
+      if (!video) return;
+      if (event.key === ' ' || event.key === 'k') {
+        event.preventDefault();
+        if (video.paused) void video.play();
+        else video.pause();
+        reveal();
+      } else if (event.key === 'ArrowRight') {
+        video.currentTime = Math.min(video.duration || 0, video.currentTime + 5);
+        reveal();
+      } else if (event.key === 'ArrowLeft') {
+        video.currentTime = Math.max(0, video.currentTime - 5);
+        reveal();
+      } else if (event.key === 'm') {
+        video.muted = !video.muted;
+        setMuted(video.muted);
+        reveal();
+      } else if (event.key === 'f') {
+        void toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const play = async () => {
@@ -81,6 +112,8 @@ export default function PresentPage() {
         {...{ 'webkit-playsinline': 'true' }}
         preload="metadata"
         controls={false}
+        loop={loop}
+        muted={muted}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onTimeUpdate={(event) => {
@@ -91,8 +124,17 @@ export default function PresentPage() {
           setPlaying(false);
           setShowUi(true);
         }}
-        onError={() => setFailed(true)}
-      />
+        onError={() => {
+          if (videoSrc !== VIDEO_SRC_720) {
+            setVideoSrc(VIDEO_SRC_720);
+            setFailed(false);
+            return;
+          }
+          setFailed(true);
+        }}
+      >
+        <track kind="captions" srcLang="ko" label="한국어" src={CAPTIONS} />
+      </video>
       {failed ? <p className="player-error">소개 영상을 재생하지 못했습니다.</p> : null}
       <div className="player-bar">
         <button type="button" onClick={() => { if (playing) pause(); else void play(); }}>{playing ? '일시정지' : '재생'}</button>
