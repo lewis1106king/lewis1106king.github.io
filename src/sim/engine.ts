@@ -157,6 +157,7 @@ export class SearchSim {
   reassignAt: number | null = null;
   recoverAt: number | null = null;
   photoAtReassign = 0;
+  sweepCount = 0;
   failInjected = false;
   paused = false;
   private rng: () => number;
@@ -185,6 +186,7 @@ export class SearchSim {
     this.reassignAt = null;
     this.recoverAt = null;
     this.photoAtReassign = 0;
+    this.sweepCount = 0;
     this.failInjected = false;
     this.paused = false;
     this.pendingHeard = [];
@@ -274,7 +276,8 @@ export class SearchSim {
   isDone(): boolean {
     const unfinished = unfinishedCells(this.cells);
     const flying = this.drones.some((drone) => drone.flying && !drone.lost && !drone.fault);
-    return unfinished.length === 0 || (!flying && this.t > 2) || this.t >= this.config.maxTimeS;
+    const canSweep = this.sweepCount < 3 && this.drones.some((drone) => !drone.lost && !drone.fault && drone.battery > 15);
+    return unfinished.length === 0 || (!flying && !canSweep && this.t > 2) || this.t >= this.config.maxTimeS;
   }
 
   inject(kind: 'lost' | 'battery' | 'fault', droneId: string): void {
@@ -323,7 +326,42 @@ export class SearchSim {
     if (this.reassignAt !== null && this.recoverAt === null && this.progress().photo > this.photoAtReassign + 0.005) {
       this.recoverAt = this.t;
     }
+    this.sweepIfStalled();
     return this.snapshot();
+  }
+
+  private sweepIfStalled(): void {
+    const open = unfinishedCells(this.cells);
+    if (!open.length || this.t >= this.config.maxTimeS) return;
+    const flying = this.drones.some((drone) => drone.flying && !drone.lost && !drone.fault);
+    if (flying) return;
+    const candidate = this.drones
+      .filter((drone) => !drone.lost && !drone.fault && drone.battery > 15)
+      .sort((a, b) => b.battery - a.battery)[0];
+    if (!candidate || this.sweepCount >= 3) return;
+    this.sweepCount += 1;
+    const remaining = [...open];
+    const path: LatLng[] = [];
+    let here = { lat: candidate.lat, lng: candidate.lng };
+    while (remaining.length) {
+      remaining.sort((a, b) => {
+        const ca = { lat: (a.south + a.north) / 2, lng: (a.west + a.east) / 2 };
+        const cb = { lat: (b.south + b.north) / 2, lng: (b.west + b.east) / 2 };
+        return movedMeters(here, ca) - movedMeters(here, cb);
+      });
+      const next = remaining.shift();
+      if (!next) break;
+      const point = { lat: (next.south + next.north) / 2, lng: (next.west + next.east) / 2 };
+      path.push(point);
+      here = point;
+    }
+    if (!path.length) return;
+    candidate.path = path;
+    candidate.pathIndex = 0;
+    candidate.flying = true;
+    candidate.alt = this.config.altitudeM;
+    candidate.lastHeardMs = this.t;
+    this.log('sweep', `${candidate.callsign} 미촬영 칸 ${path.length}곳을 다시 비행`, candidate.id);
   }
 
   run(): SimSnapshot {

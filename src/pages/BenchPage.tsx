@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { defaultConfig, SearchSim } from '../sim/engine';
+// 개선 전 수치는 같은 시드 20261219의 개선 전 실행에서 측정했다.
 import { mean, metricsOf, stdev } from '../sim/metrics';
 import PublicShell from '../public/PublicShell';
 
@@ -101,6 +102,29 @@ export default function BenchPage() {
           setLive(`결정론 실험 촬영 평균 ${(mean(fixed) * 100).toFixed(1)}% · 표준편차 ${(stdev(fixed) * 100).toFixed(1)}% · n=${fixed.length}. 무작위 실험 촬영 평균 ${(mean(random) * 100).toFixed(1)}% · 표준편차 ${(stdev(random) * 100).toFixed(1)}% · n=${random.length}. 무작위 실험은 시드가 장애 시각, 대상 기체, 바람, 통신 손실, 초기 배터리를 바꿉니다.`);
         }}>결정론과 무작위 실험 비교</button>
         <p>10대 실패 원인: 촬영이 99.9%에 못 미치면 성공이 아닙니다. 분할 폭을 카메라 화각 이상으로 막아도 이웃 경로의 촬영 범위가 겹치고, 장애 기체의 남은 칸이 제한 시간 안에 다 촬영되지 않으면 실패로 남습니다. 성공 기준은 그대로입니다.</p>
+        <button type="button" className="btn-line" onClick={() => {
+          const run = (battery: number, scale: number) => {
+            const area = defaultConfig().area.map((point) => ({ lat: 37.5021 + (point.lat - 37.5021) * scale, lng: 127.003 + (point.lng - 127.003) * scale }));
+            const sim = new SearchSim(defaultConfig({ seed: 20261219, droneCount: 3, policy: 'weighted', failAtS: 80, failKind: 'lost', batteries: [battery, battery, battery], area, maxTimeS: 900 }));
+            const snap = sim.run();
+            return `${(snap.progress.photo * 100).toFixed(1)}% / ${snap.t.toFixed(1)}초`;
+          };
+          setLive(`배터리 비교, 3대 가중치, 시드 20261219. 배터리 40%: ${run(40, 1)}. 배터리 90%: ${run(90, 1)}. 면적 비교: 0.7배 ${run(90, 0.7)}. 1.3배 ${run(90, 1.3)}.`);
+        }}>배터리별·면적별 비교</button>
+        <table>
+          <thead><tr><th>개선 전 10대 통신두절, 시드 20261219</th><th>최근접</th><th>가중치</th></tr></thead>
+          <tbody>
+            <tr><td>촬영</td><td>50.6%</td><td>92.9%</td></tr>
+            <tr><td>미촬영 칸</td><td>83 / 168</td><td>12 / 168</td></tr>
+            <tr><td>장애 기체 구역 안 미촬영</td><td>0</td><td>0</td></tr>
+            <tr><td>다른 구역 안 미촬영</td><td>83</td><td>12</td></tr>
+            <tr><td>분할 밖 미촬영</td><td>0</td><td>0</td></tr>
+            <tr><td>경계 30m 안 미촬영</td><td>19</td><td>4</td></tr>
+            <tr><td>최저 배터리</td><td>66.4%</td><td>66.7%</td></tr>
+            <tr><td>시간초과</td><td>아님, 304.0초 정지</td><td>아님, 304.5초 정지</td></tr>
+            <tr><td>중복</td><td>15.3%</td><td>80.1%</td></tr>
+          </tbody>
+        </table>
         <p>10대 통신 두절에서 최근접 촬영 50.6%, 가중치 92.9%, 성공률 0%인 이유는 촬영이 99.9%에 못 미치기 때문입니다. 표준편차가 0에 가까운 것은 시드가 달라도 같은 구역과 같은 경로 계산이 반복되기 때문입니다. 장애 시각만 시드에 따라 조금 달라집니다.</p>
         <p className="notice">아래 숫자는 실제 비행 결과가 아닙니다. 같은 조건의 시뮬레이션을 여러 번 돌린 측정값입니다.</p>
         {error ? <p role="alert">{error}</p> : null}
