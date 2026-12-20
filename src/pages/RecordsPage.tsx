@@ -33,7 +33,7 @@ export default function RecordsPage() {
         <button type="button" className="btn-line" onClick={() => download('teams-records.json', JSON.stringify(rows, null, 2), 'application/json')}>JSON</button>
         <button type="button" className="btn-line" onClick={() => download('teams-records.csv', ['at,scenario,drones,photo,time,success', ...rows.map((row) => `${row.at},${row.scenario},${row.drones},${row.photo},${row.time},${row.success}`)].join('\n'), 'text/csv')}>CSV</button>
         <button type="button" className="btn-line" onClick={report}>보고서 HTML</button>
-        <p>브라우저 인쇄로 PDF 저장을 할 수 있습니다. 전용 PDF 생성기는 없습니다.</p>
+        <p>브라우저 인쇄로 PDF 저장을 할 수 있습니다. 전용 PDF 생성기는 없습니다. 지도 위 시간 재생은 아직 요약 기록만 저장합니다.</p>
         <table>
           <thead><tr><th>시각</th><th>시나리오</th><th>대수</th><th>촬영</th><th>시간</th><th>결과</th></tr></thead>
           <tbody>

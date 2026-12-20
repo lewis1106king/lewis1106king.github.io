@@ -90,6 +90,8 @@ export default function PublicSimPage() {
   const [selected, setSelected] = useState('D01');
   const [place, setPlace] = useState('');
   const [customArea, setCustomArea] = useState<LatLng[] | null>(null);
+  const [draft, setDraft] = useState<LatLng[]>([]);
+  const [drawing, setDrawing] = useState(false);
   const [signal, setSignal] = useState(false);
   const [found, setFound] = useState<'unknown' | 'found' | 'missed'>('unknown');
   const [satellite, setSatellite] = useState(true);
@@ -202,14 +204,14 @@ export default function PublicSimPage() {
         </div>
         <div className="scenario-row" role="list">
           {SCENARIOS.map((item) => (
-            <button key={item.id} type="button" className={scenario === item.id ? 'on' : ''} onClick={() => { setScenario(item.id); if (item.id === 'wide') setCount(10); else if (item.id !== 'mountain') setCount(3); }}>
+            <button key={item.id} type="button" className={scenario === item.id ? 'on' : ''} onClick={() => { setScenario(item.id); setSignal(false); setFound('unknown'); if (item.id === 'wide') setCount(12); else if (item.id !== 'mountain' && item.id !== 'forest') setCount(3); }}>
               <b>{item.label}</b>
               <span>{item.text}</span>
             </button>
           ))}
         </div>
         <div className="sim-stage">
-          {view3d ? <Sim3D snap={snap} followId={selected} fpv={fpv} /> : <SimMap snap={snap} satellite={satellite || scenario === 'mountain' || scenario === 'forest'} home={config.home} faultAt={faultAt} />}
+          {view3d ? <Sim3D snap={snap} followId={selected} fpv={fpv} /> : <SimMap snap={snap} satellite={satellite || scenario === 'mountain' || scenario === 'forest'} home={config.home} faultAt={faultAt} onPick={drawing ? (point) => setDraft((current) => [...current, point]) : undefined} />}
           <aside>
             <p className="sim-message" role="status">{plainMessage(snap)}</p>
             <p>촬영 {photo}% · 확인 {confirmed}%</p>
@@ -259,16 +261,22 @@ export default function PublicSimPage() {
                     ]);
                   });
                 }}>이 위치에 사각형 구역</button>
-                <p>{customArea ? `면적 ${Math.round(ringAreaM2(customArea)).toLocaleString('ko-KR')}㎡ · 시뮬레이션` : '구역이 아직 없습니다.'}</p>
+                <button type="button" onClick={() => { setDrawing(true); setDraft([]); }}>지도에서 다각형 찍기</button>
+                <button type="button" disabled={draft.length < 3} onClick={() => { setCustomArea(draft); setDrawing(false); }}>다각형 확정</button>
+                <button type="button" onClick={() => { setCustomArea(null); setDraft([]); setDrawing(false); }}>구역 삭제</button>
+                <p>{customArea ? `면적 ${Math.round(ringAreaM2(customArea)).toLocaleString('ko-KR')}㎡ · 꼭짓점 ${customArea.length} · 시뮬레이션` : drawing ? `찍은 점 ${draft.length}` : '구역이 아직 없습니다.'}</p>
               </div>
             ) : null}
             {scenario === 'missing' ? (
               <div>
                 <p>가상 탐지입니다. 실제 인공지능 판별이 아닙니다.</p>
-                <p>{signal ? '가상 카메라와 가상 열화상 화면에 신호가 있습니다.' : '아직 가상 신호가 없습니다.'}</p>
+                <div className="fake-views">
+                  <p>가상 카메라 · 실제 영상 없음<br />{signal ? '구역 중앙 근처에 가상 표시' : '신호 없음'}</p>
+                  <p>가상 열화상 · 실제 센서 없음<br />{signal ? '가상 열원 표시' : '신호 없음'}</p>
+                </div>
                 <button type="button" disabled={!signal} onClick={() => setFound('found')}>발견으로 판단</button>
                 <button type="button" onClick={() => setFound('missed')}>미발견으로 판단</button>
-                <p>판단 {found === 'unknown' ? '없음' : found === 'found' ? '발견' : '미발견'} · 시뮬 시간 {snap?.t.toFixed(1) ?? '0'}초</p>
+                <p>판단 {found === 'unknown' ? '없음' : found === 'found' ? '발견' : '미발견'} · 시뮬 시간 {snap?.t.toFixed(1) ?? '0'}초 · 면적 {Math.round(ringAreaM2(config.area)).toLocaleString('ko-KR')}㎡ · 촬영 {photo}%</p>
               </div>
             ) : null}
             <details>

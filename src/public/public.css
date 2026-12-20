@@ -21,8 +21,19 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .sim-map-wrap { position: relative; }
 .sim-map { width: 100%; background: #0f172a; }
 .sim-3d, .sim-page > .sim-map-wrap .sim-map { height: min(68vh, 680px); }
+.fake-views { display: grid; gap: 6px; }
+.fake-views p { margin: 0; padding: 8px; background: #0f172a; border: 1px solid #334155; }
 .drone3d { width: 28px; height: 28px; }
-.drone3d i { display: block; width: 18px; height: 18px; margin: 0 auto; border: 2px solid #f8fafc; border-radius: 50%; background: #38bdf8; animation: spin 0.4s linear infinite; }
+.drone3d i { display: block; width: 26px; height: 26px; margin: 0 auto; background:
+  radial-gradient(circle at 4px 4px, #f8fafc 0 3px, transparent 4px),
+  radial-gradient(circle at 22px 4px, #f8fafc 0 3px, transparent 4px),
+  radial-gradient(circle at 4px 22px, #f8fafc 0 3px, transparent 4px),
+  radial-gradient(circle at 22px 22px, #f8fafc 0 3px, transparent 4px),
+  linear-gradient(#38bdf8, #38bdf8);
+  background-size: 26px 26px, 26px 26px, 26px 26px, 26px 26px, 10px 10px;
+  background-position: center;
+  background-repeat: no-repeat;
+  animation: spin 0.35s linear infinite; }
 .drone3d b { display: block; color: #f8fafc; font-size: 11px; text-align: center; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .drone3d i { animation: none; } }

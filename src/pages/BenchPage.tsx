@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { defaultConfig, SearchSim } from '../sim/engine';
+import { mean, metricsOf, stdev } from '../sim/metrics';
 import PublicShell from '../public/PublicShell';
 
 type Aggregate = {
@@ -49,6 +51,7 @@ export default function BenchPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState('');
   const [fault, setFault] = useState('lost');
+  const [live, setLive] = useState('');
 
   useEffect(() => {
     void fetch(`${import.meta.env.BASE_URL}benchmark-results.json`)
@@ -74,6 +77,17 @@ export default function BenchPage() {
       <main className="plain page-top">
         <h1>성능 검증</h1>
         <p><a href="#/compare">같은 조건의 알고리즘 비교 실행</a></p>
+        <button type="button" className="btn-line" onClick={() => {
+          const seeds = [20261219, 20261220, 20261221];
+          const photos: number[] = [];
+          for (const seed of seeds) {
+            const sim = new SearchSim(defaultConfig({ seed, droneCount: 10, failAtS: 80, failKind: 'lost', policy: 'weighted', maxTimeS: 400 }));
+            const snap = sim.run();
+            photos.push(metricsOf(snap, 'weighted', 10, seed, snap.drones.map(() => 90), 400, 'lost').completion);
+          }
+          setLive(`방금 다시 계산한 10대 가중치 촬영 평균 ${(mean(photos) * 100).toFixed(1)}% · 표준편차 ${(stdev(photos) * 100).toFixed(1)}% · n=${photos.length}. 성공 기준은 바꾸지 않았습니다.`);
+        }}>10대 조건을 지금 다시 계산</button>
+        {live ? <p>{live}</p> : null}
         <p>10대 통신 두절에서 최근접 촬영 50.6%, 가중치 92.9%, 성공률 0%인 이유는 촬영이 99.9%에 못 미치기 때문입니다. 표준편차가 0에 가까운 것은 시드가 달라도 같은 구역과 같은 경로 계산이 반복되기 때문입니다. 장애 시각만 시드에 따라 조금 달라집니다.</p>
         <p className="notice">아래 숫자는 실제 비행 결과가 아닙니다. 같은 조건의 시뮬레이션을 여러 번 돌린 측정값입니다.</p>
         {error ? <p role="alert">{error}</p> : null}

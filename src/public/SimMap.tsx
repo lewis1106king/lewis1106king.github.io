@@ -24,11 +24,13 @@ export default function SimMap({
   satellite,
   faultAt,
   home,
+  onPick,
 }: {
   snap: SimSnapshot | null;
   satellite: boolean;
   faultAt?: { lat: number; lng: number } | null;
   home: { lat: number; lng: number };
+  onPick?: (point: { lat: number; lng: number }) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -40,6 +42,8 @@ export default function SimMap({
   const fitted = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [tileNote, setTileNote] = useState('지도 불러오는 중');
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
@@ -47,6 +51,7 @@ export default function SimMap({
     map.setView([home.lat, home.lng], 16);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    map.on('click', (event) => onPickRef.current?.({ lat: event.latlng.lat, lng: event.latlng.lng }));
     setMapReady(true);
     let frame = 0;
     const tick = () => {

@@ -10,6 +10,7 @@ export default function PresentPage() {
   const [step, setStep] = useState(0);
   const [running, setRunning] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [pace, setPace] = useState(8);
   const simRef = useRef<SearchSim | null>(null);
   const home = defaultConfig().home;
 
@@ -24,7 +25,7 @@ export default function PresentPage() {
     const timer = window.setInterval(() => {
       const sim = simRef.current;
       if (!sim) return;
-      for (let i = 0; i < 8; i += 1) sim.step();
+      for (let i = 0; i < pace; i += 1) sim.step();
       const next = sim.snapshot();
       setSnap(next);
       if (next.t < 2) setStep(1);
@@ -38,7 +39,7 @@ export default function PresentPage() {
       }
     }, 180);
     return () => window.clearInterval(timer);
-  }, [running]);
+  }, [running, pace]);
 
   return (
     <PublicShell active="#/lab" dark>
@@ -52,6 +53,9 @@ export default function PresentPage() {
           <button type="button" onClick={() => { simRef.current?.reset(); setSnap(simRef.current?.snapshot() ?? null); setStep(0); setRunning(true); }}>반복</button>
           <button type="button" onClick={() => setOffline((value) => !value)}>{offline ? '지도 그림 사용' : '오프라인 대체'}</button>
           <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}>전체화면</button>
+          <label>시연 속도 {pace}
+            <input type="range" min={2} max={16} value={pace} onChange={(event) => setPace(Number(event.target.value))} />
+          </label>
         </div>
         {offline ? <p>외부 지도 그림을 쓰지 않는 대체 화면입니다. 구역과 드론 위치는 같은 엔진 값입니다.</p> : null}
         <SimMap snap={snap} satellite={!offline} home={home} faultAt={snap?.drones.find((drone) => drone.lost) ?? null} />
