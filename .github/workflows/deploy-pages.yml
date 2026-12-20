@@ -55,7 +55,7 @@ jobs:
           mkdir -p site/v2
           cp -a root/dist/. site/
           cp -a v2/dist/. site/v2/
-          grep -q 'index-DGSoYfun.js' site/index.html
+          grep -q 'teams-intro.mp4' site/index.html
           grep -q '/v2/assets/' site/v2/index.html
           test -f site/v2/benchmark-results.json
       - name: Configure GitHub Pages
