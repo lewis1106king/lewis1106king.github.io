@@ -41,6 +41,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(BASE)) return;
+  // Video playback uses byte-range requests. Caching a 206 response throws and
+  // would replace the media with the offline text fallback.
+  if (request.headers.has('range') || /\.(mp4|m4a|webm)$/i.test(url.pathname)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
