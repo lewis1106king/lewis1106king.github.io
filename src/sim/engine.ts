@@ -86,7 +86,9 @@ export type SimSnapshot = {
   done: boolean;
 };
 
-const CALLSIGNS = ['가', '나', '다', '라', '마', '바', '사', '아', '자', '차'];
+function droneCode(index: number): string {
+  return `D${String(index + 1).padStart(2, '0')}`;
+}
 
 export function defaultArea(): LatLng[] {
   return [
@@ -176,8 +178,8 @@ export class SearchSim {
       const battery = this.config.batteries?.[index] ?? 92 - index * 2;
       const offset = (index - (this.config.droneCount - 1) / 2) * 0.00012;
       return {
-        id: `D${index + 1}`,
-        callsign: CALLSIGNS[index] ?? `D${index + 1}`,
+        id: droneCode(index),
+        callsign: droneCode(index),
         airframe,
         lat: this.config.home.lat,
         lng: this.config.home.lng + offset,

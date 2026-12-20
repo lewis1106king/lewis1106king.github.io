@@ -5,6 +5,7 @@ const LINKS = [
   { href: '#/', label: '홈' },
   { href: '#/tech', label: '기술 소개' },
   { href: '#/lab', label: '모의 시뮬레이터' },
+  { href: '#/control', label: '관제센터' },
   { href: '#/bench', label: '성능 검증' },
   { href: '#/guide', label: '이용 안내' },
 ];
@@ -42,7 +43,7 @@ export default function PublicShell({
             <a key={link.href} href={link.href} className={active === link.href ? 'on' : ''}>{link.label}</a>
           ))}
         </nav>
-        <a className="public-ops" href="#/workspace">실제 드론 관제</a>
+        <a className="public-ops" href="#/control">관제센터 접속</a>
       </header>
       {children}
     </div>

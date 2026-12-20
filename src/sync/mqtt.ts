@@ -87,6 +87,7 @@ export class MqttClient {
     ws.onmessage = (event) => this.feed(new Uint8Array(event.data as ArrayBuffer));
     ws.onerror = () => ws.close();
     ws.onclose = () => {
+      if (this.ws !== ws) return;
       this.ready = false;
       if (this.ping !== null) window.clearInterval(this.ping);
       this.ping = null;

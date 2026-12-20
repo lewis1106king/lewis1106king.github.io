@@ -56,7 +56,8 @@ export function collisionAlerts(drones: SafetyDrone[], minSepM = 18, nowMs = Dat
 
 export function droneAlerts(drone: SafetyDrone, fence: Fence, nowMs: number, staleMs: number, batteryWarn: number): SafetyAlert[] {
   const alerts: SafetyAlert[] = [];
-  if (drone.lost || nowMs - drone.lastHeardMs > staleMs) {
+  const heardBefore = drone.lastHeardMs > 0;
+  if (drone.lost || (heardBefore && nowMs - drone.lastHeardMs > staleMs) || (Boolean(drone.flying) && nowMs - drone.lastHeardMs > staleMs)) {
     alerts.push({
       id: `comms-${drone.id}`,
       level: 'critical',

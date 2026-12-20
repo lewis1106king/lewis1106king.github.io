@@ -22,7 +22,7 @@ function storyFrames(): SimSnapshot[] {
   frames.push(sim.snapshot());
   for (let i = 0; i < 70; i += 1) sim.step();
   frames.push(sim.snapshot());
-  sim.inject('lost', 'D1');
+  sim.inject('lost', 'D01');
   frames.push(sim.snapshot());
   for (let i = 0; i < 16; i += 1) sim.step();
   frames.push(sim.snapshot());
@@ -52,11 +52,12 @@ export default function HomePage() {
       <section className="hero">
         <div>
           <p className="eyebrow">TEAM S</p>
-          <h1>여러 대의 드론이 함께 만드는 더 넓은 수색망</h1>
-          <p className="lead">여러 대의 드론이 수색 구역을 나누어 탐색하고, 기체에 문제가 발생하면 다른 드론이 남은 임무를 이어받는 협력형 수색·관제 시스템입니다.</p>
+          <h1>다중 드론 협력 수색 및 통합 관제 시스템</h1>
+          <p className="lead">여러 대의 드론이 수색 구역을 분담하고, 일부 드론에 장애가 발생하면 다른 드론이 남은 임무를 이어받는 협력 수색 시스템입니다.</p>
           <div className="hero-actions">
-            <a className="btn-solid" href="#/lab">모의 시뮬레이터 체험하기</a>
-            <a className="btn-line" href="#/workspace">실제 드론 관제 시작</a>
+            <a className="btn-solid" href="#/lab">시뮬레이터 체험하기</a>
+            <a className="btn-line" href="#/tech">시스템 소개</a>
+            <a className="btn-line" href="#/control">관제센터 접속</a>
           </div>
           <p className="fine">오른쪽 지도는 브라우저 안의 모의 비행입니다. 실제 구조 활동이 아닙니다.</p>
         </div>
@@ -70,11 +71,11 @@ export default function HomePage() {
           <dl className="facts">
             <div>
               <dt>약 12.5만 건</dt>
-              <dd>2025년 한 해 실종 신고. 실종아동등 54,569건(e-나라지표, 경찰청)과 성인 70,814건(뉴스저널리즘, 국회입법조사처 분석)을 더한 125,383건입니다.</dd>
+              <dd>2025년 한 해 실종 신고. 실종아동등 54,569건(<a href="https://www.index.go.kr/unity/potal/main/EachDtlPageDetail.do?idx_cd=1610">e-나라지표, 경찰청</a>)과 성인 70,814건(<a href="https://www.ngetnews.com/news/articleView.html?idxno=553151">뉴스저널리즘, 국회입법조사처 분석</a>)을 더한 125,383건입니다. 2026.12.15 확인.</dd>
             </div>
             <div>
               <dt>40~55분</dt>
-              <dd>드론 1대 최대 비행 시간. DJI 공식 사양 Matrice 30 41분, Mavic 3E 45분, Matrice 350 RTK 55분이며 바람과 짐이 없는 조건입니다. 실제 비행은 더 짧을 수 있습니다. 2026.12.15 확인.</dd>
+              <dd>드론 1대 최대 비행 시간. DJI 공식 사양 <a href="https://enterprise.dji.com/matrice-30/specs">Matrice 30 41분</a>, <a href="https://enterprise.dji.com/mavic-3-enterprise/specs">Mavic 3E 45분</a>, <a href="https://enterprise.dji.com/matrice-350-rtk/specs">Matrice 350 RTK 55분</a>이며 바람과 짐이 없는 조건입니다. 실제 비행은 더 짧을 수 있습니다. 2026.12.15 확인.</dd>
             </div>
           </dl>
         </div>
@@ -106,7 +107,7 @@ export default function HomePage() {
       <section className="story">
         <div className="story-map">
           <p className="sim-label">시뮬레이션 장면 · 실제 엔진으로 미리 계산한 상태</p>
-          <SimMap snap={frames[step] ?? frames[0]} satellite={false} home={home} faultAt={step >= 3 ? frames[3]?.drones.find((drone) => drone.id === 'D1') ?? null : null} />
+          <SimMap snap={frames[step] ?? frames[0]} satellite={false} home={home} faultAt={step >= 3 ? frames[3]?.drones.find((drone) => drone.id === 'D01') ?? null : null} />
           <ol className="legend-mini">
             <li>회색: 아직 촬영하지 않음</li>
             <li>하늘색: 촬영함</li>
@@ -136,15 +137,8 @@ export default function HomePage() {
       </section>
 
       <section className="plain">
-        <h2>가격은 제안입니다</h2>
-        <p>아래 비교 가격은 발표 자료의 출처를 그대로 옮긴 것입니다. 우리 가격은 출처가 있는 시장 가격이 아니라 <b>우리 결정</b>입니다. 지불 의사 조사는 아직 하지 않았습니다.</p>
-        <ul className="price-list">
-          <li>QGroundControl: 무료, 설치형. 출처 qgroundcontrol.com. 자동 이어받기는 발표에서 확인하지 못했다고 적었습니다.</li>
-          <li>DJI FlightHub 2 Business 12개월 2,650,000원. 출처 국내 판매점 drone-box.co.kr, ecorobotech.co.kr. 2026.12.15 확인.</li>
-          <li>DFOS 관제 월 600,000원, 1년 결제 6,000,000원. 출처 dfos.kr/license.</li>
-          <li>TEAM S 제안: 1년 48만 원, 처음 도입 지원 20만 원. <b>우리 결정</b>. 월 4만 원 수준이라는 설명도 발표의 계산입니다.</li>
-        </ul>
-        <p>첫해 한 곳 68만 원, 서버와 주소 1년 약 74만 원, 두 곳이면 본전, 다섯 곳이면 약 173만 원이 남는다는 내용은 발표의 <b>가정</b>입니다. 고객 수와 일하는 시간도 가정입니다.</p>
+        <h2>사업 자료</h2>
+        <p>발표의 가격과 비용 가정은 소개 홈의 핵심 설명이 아닙니다. <a href="#/business">별도 자료</a>에 출처와 함께 옮겨 두었습니다.</p>
       </section>
 
       <footer className="public-foot">

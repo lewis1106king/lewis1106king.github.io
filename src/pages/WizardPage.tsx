@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { saveMission } from '../sync/db';
-import { freshMission } from '../sync/edit';
+import { addZone, freshMission } from '../sync/edit';
 import { selfId } from '../sync/identity';
 import { openRoom } from '../sync/room';
 import { searchPlaces } from '../lib/geocode';
@@ -14,7 +14,8 @@ export default function WizardPage({ onCreated }: { onCreated: (code: string) =>
   const [place, setPlace] = useState('');
   const [placeNote, setPlaceNote] = useState('');
   const [craft, setCraft] = useState('multicopter');
-  const [zoneNote, setZoneNote] = useState('지도에서 구역은 관제 화면에서 그립니다.');
+  const [zoneNote, setZoneNote] = useState('');
+  const [placeHit, setPlaceHit] = useState<{ lat: number; lng: number; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -22,9 +23,26 @@ export default function WizardPage({ onCreated }: { onCreated: (code: string) =>
     setBusy(true);
     setError('');
     try {
-      const data = freshMission(selfId(), localStorage.getItem('suseak-name') ?? '');
+      if (!placeHit) {
+        setError('수색 위치를 찾은 뒤에 임무를 만들 수 있습니다.');
+        setBusy(false);
+        return;
+      }
+      if (!zoneNote) {
+        setError('수색 구역을 정한 뒤에 임무를 만들 수 있습니다.');
+        setBusy(false);
+        return;
+      }
+      let data = freshMission(selfId(), localStorage.getItem('suseak-name') ?? '');
       data.mission.title = title.trim() || '새 수색';
-      localStorage.setItem('suseak-plan', JSON.stringify({ mode, place, craft, zoneNote }));
+      const d = 0.0018;
+      data = addZone(data, selfId(), '시작 구역', [
+        { lat: placeHit.lat - d, lng: placeHit.lng - d },
+        { lat: placeHit.lat - d, lng: placeHit.lng + d },
+        { lat: placeHit.lat + d, lng: placeHit.lng + d },
+        { lat: placeHit.lat + d, lng: placeHit.lng - d },
+      ]);
+      localStorage.setItem('suseak-plan', JSON.stringify({ mode, place, craft, zoneNote, lat: placeHit.lat, lng: placeHit.lng }));
       await saveMission(data.mission.joinCode, data);
       await openRoom(data.mission.joinCode).whenReady();
       onCreated(data.mission.joinCode);
@@ -59,7 +77,15 @@ export default function WizardPage({ onCreated }: { onCreated: (code: string) =>
         <label>수색 위치
           <input value={place} onChange={(event) => setPlace(event.target.value)} placeholder="주소, 장소, 위도,경도" />
           <button type="button" className="btn" onClick={() => {
-            void searchPlaces(place).then((hits) => setPlaceNote(hits[0] ? `${hits[0].label} · ${hits[0].lat.toFixed(5)}, ${hits[0].lng.toFixed(5)}` : '찾지 못했습니다.')).catch(() => setPlaceNote('장소 검색이 실패했습니다.'));
+            void searchPlaces(place).then((hits) => {
+              if (!hits[0]) {
+                setPlaceHit(null);
+                setPlaceNote('찾지 못했습니다.');
+                return;
+              }
+              setPlaceHit({ lat: hits[0].lat, lng: hits[0].lng, label: hits[0].label });
+              setPlaceNote(`${hits[0].label} · ${hits[0].lat.toFixed(5)}, ${hits[0].lng.toFixed(5)}`);
+            }).catch(() => { setPlaceHit(null); setPlaceNote('장소 검색이 실패했습니다.'); });
           }}>찾기</button>
           {placeNote ? <span>{placeNote}</span> : null}
         </label>
@@ -75,7 +101,13 @@ export default function WizardPage({ onCreated }: { onCreated: (code: string) =>
           </select>
         </label>
       ) : null}
-      {step === 4 ? <p>{zoneNote} 생성 후 관제 지도에서 다각형 또는 사각형을 그립니다.</p> : null}
+      {step === 4 ? (
+        <div>
+          <p>찾은 위치 주변에 시작 구역을 둡니다. 만든 뒤 관제 지도에서 꼭짓점을 고칠 수 있습니다.</p>
+          <button type="button" className="btn" disabled={!placeHit} onClick={() => setZoneNote(placeHit ? `${placeHit.label} 주변 시작 구역` : '')}>이 위치에 시작 구역 두기</button>
+          {zoneNote ? <p>{zoneNote}</p> : <p>아직 구역이 없습니다.</p>}
+        </div>
+      ) : null}
       {step === 5 ? <p>경로와 촬영 중첩은 구역을 그린 뒤 고도·화각·중첩률로 계산합니다. 아직 구역이 없으면 경로도 없습니다.</p> : null}
       {step === 6 ? (
         <ul>
@@ -89,7 +121,7 @@ export default function WizardPage({ onCreated }: { onCreated: (code: string) =>
       <div className="workspace-actions">
         <button type="button" className="btn" disabled={step === 0} onClick={() => setStep((value) => Math.max(0, value - 1))}>이전</button>
         {step < 6 ? <button type="button" className="btn primary" onClick={() => setStep((value) => value + 1)}>다음</button> : (
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void create()}>{busy ? '만드는 중' : '임무 만들기'}</button>
+          <button type="button" className="btn primary" disabled={busy || !placeHit || !zoneNote} onClick={() => void create()}>{busy ? '만드는 중' : '임무 만들기'}</button>
         )}
       </div>
     </main>

@@ -14,7 +14,7 @@ sim.step();
 if (sim.t <= before.t) fail('시간이 흘러야 합니다.');
 if (!sim.drones.some((drone) => drone.distanceM > 0)) fail('드론이 이동해야 합니다.');
 
-sim.inject('lost', 'D1');
+sim.inject('lost', 'D01');
 for (let i = 0; i < 20; i += 1) sim.step();
 if (sim.detectAt === null) fail('통신 두절을 감지해야 합니다.');
 if (sim.reassignAt === null) fail('미완료 구역을 재배정해야 합니다.');

@@ -177,7 +177,8 @@ export default function PublicSimPage() {
             <div className="sim-controls">
               <button type="button" onClick={() => setRunning(true)}>시작</button>
               <button type="button" onClick={() => setRunning(false)}>일시정지</button>
-              <button type="button" onClick={() => rebuild()}>다시 시작</button>
+              <button type="button" onClick={() => { rebuild(); setRunning(true); }}>다시 시작</button>
+              <button type="button" onClick={() => rebuild()}>초기화</button>
               <label>재생 속도 {speed}
                 <input type="range" min={1} max={12} value={speed} onChange={(event) => setSpeed(Number(event.target.value))} />
               </label>

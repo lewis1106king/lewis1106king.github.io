@@ -18,7 +18,11 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .hero-sim { background: #0B1220; border-radius: 18px; overflow: hidden; min-height: 360px; }
 .hero-sim-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; color: #e2e8f0; font-size: 13px; }
 .hero-sim .sim-map, .story-map .sim-map, .sim-stage .sim-map { height: 340px; }
+.sim-map-wrap { position: relative; }
 .sim-map { width: 100%; background: #0f172a; }
+.tile-note { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 4px 6px; background: #0f172a; color: #f8fafc; font-size: 12px; z-index: 4; }
+.sim-site, .sim-site p, .sim-site span, .sim-site label, .sim-site button, .sim-site summary { color: #f1f5f9; }
+.fine-dark, .scenario-row span { color: #e2e8f0; }
 .sim-drone { background: transparent; border: 0; }
 .sim-drone span { display: block; }
 .band, .plain, .story { max-width: 1180px; margin: 0 auto; padding: 28px 22px 48px; }

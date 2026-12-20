@@ -72,7 +72,7 @@ const blocked = assignTask(task, [
 if (blocked.droneId !== 'ok') fail('두절 기체는 배정되면 안 됩니다.');
 
 const alerts = collectAlerts(
-  [{ id: 'D1', lat: 37.5, lng: 127, alt: 30, battery: 12, accuracy: 40, lastHeardMs: 0, lost: false }],
+  [{ id: 'D01', lat: 37.5, lng: 127, alt: 30, battery: 12, accuracy: 40, lastHeardMs: 0, lost: false, flying: true }],
   { keepIn: square, noFly: [] },
   20_000,
   12_000,
@@ -81,6 +81,14 @@ const alerts = collectAlerts(
 if (!alerts.some((item) => item.kind === 'battery')) fail('배터리 경고');
 if (!alerts.some((item) => item.kind === 'gps')) fail('GPS 경고');
 if (!alerts.some((item) => item.kind === 'comms')) fail('통신 경고');
+const idle = collectAlerts(
+  [{ id: 'D02', lat: 37.5, lng: 127, alt: 0, battery: 90, accuracy: 4, lastHeardMs: 0, lost: false, flying: false }],
+  { keepIn: square, noFly: [] },
+  20_000,
+  12_000,
+  25,
+);
+if (idle.some((item) => item.kind === 'comms')) fail('대기 기체를 통신 두절로 보면 안 됩니다.');
 const first = reconcileAlerts([], alerts, 1000);
 const again = reconcileAlerts(first, alerts, 2000);
 if (again.filter((item) => item.status === 'active').length !== first.length) fail('같은 경고가 중복되면 안 됩니다.');

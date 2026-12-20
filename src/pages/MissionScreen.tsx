@@ -571,7 +571,7 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
               if (!cover.total) return '격자 없음';
               return `비행 ${Math.round(flight * 100)}% · 촬영 ${Math.round((cover.photographed / cover.total) * 100)}% · 확인 ${zone.observationStatus === 'confirmed' ? 100 : 0}%`;
             })()}</p>
-            {zone.assigneeId ? explainAssign(data, zone, '', Date.now()).slice(0, 3).map((row) => (
+            {zone.assigneeId && data.handovers.some((item) => item.zoneId === zone.id && item.status === 'approved') ? explainAssign(data, zone, '', Date.now()).slice(0, 3).map((row) => (
               <p key={row.droneId} className="sub">{data.members.find((member) => member.userId === row.droneId)?.callsign ?? row.droneId}: {row.blocked ?? row.reasons.join(', ')}</p>
             )) : null}
             <div className="pair">

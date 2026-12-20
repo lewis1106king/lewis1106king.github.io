@@ -197,7 +197,7 @@ export class LiveRoom {
     this.live = this.mqtt.ready;
     if (!this.mqtt.ready && this.mqtt.attemptCount > 0) this.phase = 'reconnecting';
     else if (!this.mqtt.ready) this.phase = this.data ? 'offline' : 'connecting';
-    else if (age > 20_000) this.phase = 'delayed';
+    else if (this.lastRxAt && age > 20_000) this.phase = 'delayed';
     else this.phase = 'live';
     this.emit();
   }

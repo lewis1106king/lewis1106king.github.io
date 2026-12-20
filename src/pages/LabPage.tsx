@@ -17,14 +17,14 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
   const [delay, setDelay] = useState(200);
   const [seed, setSeed] = useState(20261219);
   const [altitude, setAltitude] = useState(40);
-  const [faultDrone, setFaultDrone] = useState('D1');
+  const [faultDrone, setFaultDrone] = useState('D01');
   const [faultKind, setFaultKind] = useState<'lost' | 'battery' | 'fault'>('lost');
   const [confirmReset, setConfirmReset] = useState(false);
   const [running, setRunning] = useState(false);
   const simRef = useRef<SearchSim | null>(null);
   const [snap, setSnap] = useState<SimSnapshot | null>(null);
   const area = useMemo(() => defaultArea(), []);
-  const [selected, setSelected] = useState('D1');
+  const [selected, setSelected] = useState('D01');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [alertLog, setAlertLog] = useState<AlertRecord[]>([]);

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { DEFAULT_CAMERA, footprintMeters } from '../algo/camera';
 import type { SimSnapshot } from '../sim/engine';
@@ -38,6 +38,8 @@ export default function SimMap({
   const shown = useRef<Map<string, { lat: number; lng: number; heading: number }>>(new Map());
   const target = useRef<Map<string, { lat: number; lng: number; heading: number; failed: boolean; color: string }>>(new Map());
   const fitted = useRef(false);
+  const [mapReady, setMapReady] = useState(false);
+  const [tileNote, setTileNote] = useState('지도 불러오는 중');
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
@@ -45,6 +47,7 @@ export default function SimMap({
     map.setView([home.lat, home.lng], 16);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    setMapReady(true);
     let frame = 0;
     const tick = () => {
       for (const [id, goal] of target.current) {
@@ -70,25 +73,47 @@ export default function SimMap({
       window.removeEventListener('resize', resize);
       map.remove();
       mapRef.current = null;
+      layerRef.current = null;
+      tilesRef.current = null;
+      markers.current.clear();
+      shown.current.clear();
+      target.current.clear();
+      fitted.current = false;
+      setMapReady(false);
     };
-  }, [home.lat, home.lng]);
+  }, []);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || !mapReady) return;
     tilesRef.current?.remove();
+    let failed = 0;
+    const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap',
+      maxZoom: 19,
+    });
     const tiles = satellite
       ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         attribution: 'Tiles © Esri',
         maxZoom: 18,
       })
-      : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap',
-        maxZoom: 19,
-      });
+      : streets;
+    tiles.on('tileerror', () => {
+      failed += 1;
+      if (failed === 3 && satellite && map.hasLayer(tiles)) {
+        map.removeLayer(tiles);
+        streets.addTo(map);
+        tilesRef.current = streets;
+        setTileNote('위성 지도를 불러오지 못해 기본 지도를 표시합니다');
+      } else if (failed >= 3) {
+        setTileNote('지도 그림을 불러오지 못했습니다. 구역과 드론은 계속 표시합니다');
+      }
+    });
+    tiles.on('load', () => setTileNote(satellite ? '위성 지도' : '기본 지도'));
     tiles.addTo(map);
     tilesRef.current = tiles;
-  }, [satellite]);
+    window.setTimeout(() => map.invalidateSize(), 60);
+  }, [satellite, mapReady]);
 
   useEffect(() => {
     fitted.current = false;
@@ -97,7 +122,7 @@ export default function SimMap({
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
-    if (!map || !layer || !snap) return;
+    if (!map || !layer || !snap || !mapReady) return;
     layer.clearLayers();
     const bounds = L.latLngBounds([]);
     for (const cell of snap.cells) {
@@ -125,6 +150,8 @@ export default function SimMap({
         .addTo(layer);
     }
     const live = new Set<string>();
+    snap.drones.forEach((drone) => bounds.extend([drone.lat, drone.lng]));
+    bounds.extend([home.lat, home.lng]);
     snap.drones.forEach((drone, index) => {
       live.add(drone.id);
       const planned = drone.path.map((point) => [point.lat, point.lng] as [number, number]);
@@ -168,7 +195,16 @@ export default function SimMap({
       map.fitBounds(bounds.pad(0.18));
       fitted.current = true;
     }
-  }, [snap, faultAt, home.lat, home.lng]);
+  }, [snap, faultAt, home.lat, home.lng, mapReady]);
 
-  return <div ref={host} className="sim-map" role="img" aria-label="모의 수색 지도. 실제 비행이 아닙니다." />;
+  useEffect(() => {
+    fitted.current = false;
+  }, [home.lat, home.lng]);
+
+  return (
+    <div className="sim-map-wrap">
+      <div ref={host} className="sim-map" role="img" aria-label="모의 수색 지도. 실제 비행이 아닙니다." />
+      <p className="tile-note">{tileNote}</p>
+    </div>
+  );
 }
