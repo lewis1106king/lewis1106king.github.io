@@ -49,6 +49,21 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .sim-drone-body { display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45)); }
 .sim-drone b { display: block; margin-top: 1px; color: #f8fafc; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-align: center; text-shadow: 0 1px 3px #000; }
 .sim-drone.is-failed .sim-drone-body { filter: drop-shadow(0 0 8px #ef4444); }
+.sim-drone.is-selected .sim-drone-body { filter: drop-shadow(0 0 6px #f8fafc); }
+.sim-drone .rotor { transform-origin: center; transform-box: fill-box; animation: rotor 0.28s linear infinite; }
+@keyframes rotor { to { transform: rotate(360deg); } }
+.local-map { background: #132033; }
+.local-map .leaflet-tile-pane { display: none; }
+@media (prefers-reduced-motion: reduce) { .sim-drone .rotor { animation: none; } }
+@media (max-width: 720px) {
+  .present-top { font-size: 12px; padding: 8px 10px; gap: 6px 10px; }
+  .present-controls { top: 78px; bottom: auto; max-height: 34vh; overflow: auto; }
+  .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { bottom: 168px; font-size: 20px; }
+  .present-steps { bottom: 28px; }
+  .present-steps li { font-size: 11px; padding: 3px 6px; }
+  .present-why { top: auto; bottom: 168px; right: 8px; }
+  .present-result { top: 46%; }
+}
 .dim-sat .leaflet-tile-pane { filter: brightness(0.48) saturate(0.42) contrast(1.08); }
 .fault-pulse { animation: fault-pulse 1.2s ease-out infinite; }
 @keyframes fault-pulse { from { opacity: 0.9; } to { opacity: 0.15; } }
@@ -56,20 +71,29 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .stat-label { margin: 6px 0 0; color: #334155; }
 .present-stage { position: relative; height: 100dvh; background: #070b14; overflow: hidden; }
 .present-stage .sim-map-wrap, .present-stage .sim-map { height: 100dvh; }
+.present-stage .sim-map-wrap { position: relative; z-index: 1; }
+.present-top { position: absolute; top: 0; left: 0; right: 0; z-index: 800; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 18px; background: rgba(7, 11, 20, 0.78); color: #f8fafc; }
+.present-top strong { letter-spacing: 0.04em; }
+.present-why { position: absolute; top: 64px; right: 16px; z-index: 800; width: min(320px, calc(100% - 32px)); padding: 10px 12px; border-radius: 12px; background: rgba(7, 11, 20, 0.78); color: #e2e8f0; font-size: 12px; }
+.present-why ul { margin: 6px 0 0; padding-left: 16px; }
+.present-result { position: absolute; left: 50%; top: 38%; z-index: 820; transform: translate(-50%, -50%); width: min(420px, calc(100% - 32px)); padding: 18px; border-radius: 16px; background: rgba(7, 11, 20, 0.88); color: #f8fafc; }
+.present-return { position: absolute; right: 16px; bottom: 168px; z-index: 820; }
 .present-hud { position: absolute; top: 18px; left: 18px; z-index: 800; display: flex; gap: 10px; }
 .present-hud p { margin: 0; min-width: 84px; padding: 10px 12px; border-radius: 16px; background: rgba(7, 11, 20, 0.72); color: #f8fafc; }
 .present-hud b { display: block; font-size: 28px; letter-spacing: -0.04em; }
 .present-hud span { color: #cbd5e1; font-size: 12px; }
 .present-kicker { position: absolute; top: 22px; right: 22px; z-index: 800; margin: 0; color: #e2e8f0; font-size: 13px; }
-.present-stage .present-caption { position: absolute; left: 50%; bottom: 72px; z-index: 800; transform: translateX(-50%); width: min(920px, calc(100% - 32px)); margin: 0; text-align: center; font-size: clamp(26px, 3.4vw, 42px); color: #f8fafc; text-shadow: 0 2px 12px #000; }
-.present-steps { position: absolute; left: 50%; bottom: 28px; z-index: 800; transform: translateX(-50%); display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.present-steps li { width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; background: rgba(15, 23, 42, 0.72); color: #cbd5e1; font-size: 12px; }
+.present-stage:has(.present-controls.on) .present-caption { bottom: 214px; }
+.present-stage .present-caption { position: absolute; left: 50%; bottom: 78px; z-index: 800; transform: translateX(-50%); width: min(920px, calc(100% - 32px)); margin: 0; padding: 8px 14px; border-radius: 12px; background: rgba(7, 11, 20, 0.72); text-align: center; font-size: clamp(22px, 2.6vw, 36px); color: #f8fafc; }
+.present-steps { position: absolute; left: 50%; bottom: 16px; z-index: 800; transform: translateX(-50%); display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.present-steps { max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; }
+.present-steps li { padding: 4px 8px; border-radius: 99px; background: rgba(15, 23, 42, 0.72); color: #cbd5e1; font-size: 12px; }
 .present-steps li.on { background: #f8fafc; color: #0b1220; font-weight: 800; }
-.present-steps li.done-step { background: #1d4ed8; color: #fff; }
-.present-controls { position: absolute; left: 18px; right: 18px; bottom: 108px; z-index: 810; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-radius: 16px; background: rgba(7, 11, 20, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+.present-controls { position: absolute; left: 18px; right: 18px; bottom: 148px; z-index: 810; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-radius: 16px; background: rgba(7, 11, 20, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
 .present-controls.on { opacity: 1; pointer-events: auto; }
 .present-controls button, .present-controls a { background: #111c2e; color: #e2e8f0; border: 1px solid #263449; border-radius: 999px; padding: 8px 12px; text-decoration: none; }
 .present-controls label { color: #e2e8f0; display: flex; gap: 8px; align-items: center; }
+.present-controls select { background: #111c2e; color: #e2e8f0; border: 1px solid #263449; border-radius: 8px; padding: 6px; }
 .present-offline { position: absolute; left: 18px; bottom: 160px; z-index: 800; color: #e2e8f0; }
 .compare-map { position: relative; }
 .compare-pane .sim-map { height: 520px; }

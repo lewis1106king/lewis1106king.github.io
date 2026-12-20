@@ -91,8 +91,8 @@ export default function HomePage() {
           <p className="source">54,569건(<a href="https://www.index.go.kr/unity/potal/main/EachDtlPageDetail.do?idx_cd=1610">e-나라지표, 경찰청</a>)과 70,814건(<a href="https://www.ngetnews.com/news/articleView.html?idxno=553151">국회입법조사처 분석</a>)의 합 125,383건. 드론 1대 비행 40~55분(<a href="https://enterprise.dji.com/mavic-3-enterprise/specs">DJI 공식 사양</a>). 2026.12.15 확인.</p>
         </div>
         <figure>
-          <img src={media('mountain.jpg')} alt="산과 숲이 있는 풍경. 실제 수색 현장이 아닌 설명용 사진입니다." />
-          <figcaption>설명용 사진 · Kalen Emsley · Unsplash License</figcaption>
+          <img src={media('drone.jpg')} alt="숲 위를 나는 드론. 설명용 사진이며 이 팀의 실제 비행 기록이 아닙니다." />
+          <figcaption>설명용 사진 · Unsplash License · 이 팀의 비행 장면이 아닙니다.</figcaption>
         </figure>
       </section>
 
