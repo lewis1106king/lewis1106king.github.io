@@ -20,7 +20,7 @@ const SCENES = [
   '엔딩',
 ];
 
-const DEMO = defaultConfig({ droneCount: 3, failAtS: 42, failKind: 'lost', failDroneIndex: 0, policy: 'weighted' });
+const DEMO = defaultConfig({ droneCount: 3, failAtS: 150, failKind: 'lost', failDroneIndex: 0, policy: 'weighted' });
 
 function subtitleOf(scene: number, snap: SimSnapshot | null, baseline: SimSnapshot | null): string {
   const lost = snap?.drones.find((drone) => drone.lost || drone.fault);
@@ -66,7 +66,7 @@ export default function PresentPage() {
   const audioRef = useRef(new CinematicAudio());
   const holdUntil = useRef<number | null>(null);
   const holdScene = useRef<number | null>(null);
-  const seen = useRef({ alloc: false, detect: false, reassign: false, recover: false });
+  const seen = useRef({ deploy: false, alloc: false, detect: false, reassign: false, recover: false });
   const [snap, setSnap] = useState<SimSnapshot | null>(null);
   const [baseline, setBaseline] = useState<SimSnapshot | null>(null);
   const [started, setStarted] = useState(false);
@@ -80,9 +80,14 @@ export default function PresentPage() {
   const [fallback, setFallback] = useState(false);
   const [ready, setReady] = useState(false);
   const [wall, setWall] = useState(0);
+  const [seekScene, setSeekScene] = useState<number | null>(null);
   const wallStart = useRef<number | null>(null);
   const played = useRef(0);
-  const scene = sceneOf(snap, started, opening, hold, ending);
+  const tape = useRef<Array<{ wall: number; snap: SimSnapshot | null; scene: number; opening: number }>>([]);
+  const seeking = useRef(false);
+  const resultAt = useRef<number | null>(null);
+  const liveScene = sceneOf(snap, started, opening, hold, ending);
+  const scene = seekScene ?? liveScene;
   const lost = snap?.drones.find((drone) => drone.lost || drone.fault) ?? null;
   const winnerId = snap?.lastAssign.at(-1)?.droneId ?? null;
   const ranking = snap?.lastAssign.at(-1)?.ranking ?? [];
@@ -99,9 +104,13 @@ export default function PresentPage() {
     setWall(0);
     played.current = 0;
     wallStart.current = null;
+    tape.current = [];
+    seeking.current = false;
+    resultAt.current = null;
+    setSeekScene(null);
     holdUntil.current = null;
     holdScene.current = null;
-    seen.current = { alloc: false, detect: false, reassign: false, recover: false };
+    seen.current = { deploy: false, alloc: false, detect: false, reassign: false, recover: false };
     audioRef.current.setRotorLevel(0);
   };
 
@@ -166,7 +175,7 @@ export default function PresentPage() {
       if (!started) {
         setOpening((value) => {
           const next = value + 0.2;
-          if (next >= 12) {
+          if (next >= 10) {
             setStarted(true);
             audioRef.current.play('rotor');
           }
@@ -176,49 +185,60 @@ export default function PresentPage() {
         return;
       }
       if (holdUntil.current !== null) {
-        if (Date.now() < holdUntil.current) return;
+        if (Date.now() < holdUntil.current) {
+          if (wallStart.current !== null) setWall((played.current + Date.now() - wallStart.current) / 1000);
+          return;
+        }
         holdUntil.current = null;
         holdScene.current = null;
         setHold(null);
       }
       const sim = simRef.current;
       if (!sim) return;
-      for (let i = 0; i < 8; i += 1) sim.step();
+      for (let i = 0; i < 7; i += 1) sim.step();
       const next = sim.snapshot();
       setSnap(next);
       audioRef.current.setRotorLevel(next.drones.some((drone) => drone.flying && !drone.lost) ? 0.04 : 0.01);
-      if (next.partitions.length > 0 && next.progress.photo < 0.02 && !seen.current.alloc) {
+      if (!seen.current.deploy) {
+        seen.current.deploy = true;
+        holdScene.current = 2;
+        holdUntil.current = Date.now() + 3200;
+        setHold(2);
+      } else if (next.partitions.length > 0 && next.progress.photo < 0.02 && !seen.current.alloc) {
         seen.current.alloc = true;
         holdScene.current = 3;
-        holdUntil.current = Date.now() + 2800;
+        holdUntil.current = Date.now() + 3200;
         setHold(3);
       } else if (next.detectAt !== null && !seen.current.detect) {
         seen.current.detect = true;
         holdScene.current = 5;
-        holdUntil.current = Date.now() + 3200;
+        holdUntil.current = Date.now() + 4000;
         setHold(5);
         audioRef.current.play('alert');
       } else if (next.reassignAt !== null && !seen.current.reassign && holdUntil.current === null) {
         seen.current.reassign = true;
         holdScene.current = 6;
-        holdUntil.current = Date.now() + 4200;
+        holdUntil.current = Date.now() + 7000;
         setHold(6);
         audioRef.current.play('analyze');
       } else if (next.recoverAt !== null && !seen.current.recover && holdUntil.current === null) {
         seen.current.recover = true;
         holdScene.current = 7;
-        holdUntil.current = Date.now() + 3600;
+        holdUntil.current = Date.now() + 6000;
         setHold(7);
         audioRef.current.play('assign');
       }
-      if (wallStart.current !== null) setWall((played.current + Date.now() - wallStart.current) / 1000);
+      const nowWall = wallStart.current !== null ? (played.current + Date.now() - wallStart.current) / 1000 : played.current / 1000;
+      if (wallStart.current !== null) setWall(nowWall);
+      tape.current.push({ wall: nowWall, snap: next, scene: sceneOf(next, true, 10, holdScene.current, false), opening: 10 });
       if (next.done) {
         if (wallStart.current !== null) played.current += Date.now() - wallStart.current;
         wallStart.current = null;
         setRunning(false);
         audioRef.current.play('end');
-        window.setTimeout(() => setEnding(true), 4200);
-        if (repeat) window.setTimeout(() => { boot(); void start(); }, 9000);
+        resultAt.current = Date.now();
+        window.setTimeout(() => setEnding(true), 4500);
+        if (repeat) window.setTimeout(() => { boot(); void start(); }, 10000);
       }
     }, 120);
     return () => window.clearInterval(timer);
@@ -228,6 +248,10 @@ export default function PresentPage() {
     await audioRef.current.unlock();
     audioRef.current.setMuted(muted);
     if (!started && opening === 0) audioRef.current.play('boot');
+    if (seeking.current && tape.current.length) {
+      seeking.current = false;
+      setSeekScene(null);
+    }
     if (snap?.done || ending) boot();
     setRunning(true);
     setShowUi(false);
@@ -247,7 +271,20 @@ export default function PresentPage() {
 
   useEffect(() => () => audioRef.current.stop(), []);
 
-  const progress = useMemo(() => Math.min(1, wall / 96), [wall]);
+  const duration = Math.max(90, wall, tape.current.at(-1)?.wall ?? 0);
+  const progress = useMemo(() => Math.min(1, wall / duration), [wall, duration]);
+
+  const seekTo = (ratio: number) => {
+    if (!tape.current.length) return;
+    pause();
+    seeking.current = true;
+    const target = ratio * (tape.current.at(-1)?.wall ?? 0);
+    const frame = tape.current.reduce((best, item) => Math.abs(item.wall - target) < Math.abs(best.wall - target) ? item : best, tape.current[0]);
+    setSnap(frame.snap);
+    setSeekScene(frame.scene);
+    setWall(frame.wall);
+    setShowUi(true);
+  };
   const photo = ((snap?.progress.photo ?? 0) * 100).toFixed(1);
   const lostCount = snap?.drones.filter((drone) => drone.lost || drone.fault).length ?? 0;
 
@@ -270,9 +307,10 @@ export default function PresentPage() {
         <p className="cine-scene">{SCENES[scene]} · 가상 지형 · 실제 비행 아님</p>
         {(scene === 6 || scene === 7) && ranking.length ? (
           <ol className="cine-rank">
+            <li>후보는 거리, 도착 시간, 배터리, 통신, 현재 임무 진행으로 비교합니다. 비용 점수는 낮을수록 우선입니다.</li>
             {ranking.map((row) => (
               <li key={row.droneId}>
-                {row.droneId} · 배터리 {Math.round(row.battery)}% · 거리 {Number.isFinite(row.distanceM) ? `${Math.round(row.distanceM)}m` : '—'} · 도착 {Number.isFinite(row.etaS) ? `${row.etaS.toFixed(0)}초` : '—'} · 통신 {Math.round(row.link * 100)}%{row.droneId === winnerId ? ' · 선택' : ''}{row.blocked ? ` · ${row.blocked}` : ''}
+                {row.droneId} · 배터리 {Math.round(row.battery)}% · 거리 {Number.isFinite(row.distanceM) ? `${Math.round(row.distanceM)}m` : '—'} · 도착 {Number.isFinite(row.etaS) ? `${row.etaS.toFixed(0)}초` : '—'} · 통신 {Math.round(row.link * 100)}% · 임무 {Math.round(row.progress * 100)}% · 비용 {Number.isFinite(row.score) ? row.score.toFixed(2) : '—'}{row.droneId === winnerId ? ' · 선택' : ''}{row.blocked ? ` · ${row.blocked}` : ''}{row.reasons[0] ? ` · ${row.reasons[0]}` : ''}
               </li>
             ))}
           </ol>
@@ -294,9 +332,14 @@ export default function PresentPage() {
         <div className="cine-bar">
           <button type="button" onClick={() => { if (running) pause(); else void start(); }}>{running ? '일시정지' : started || opening > 0 ? '재개' : '재생'}</button>
           <button type="button" onClick={() => { boot(); }}>처음부터</button>
-          <input aria-label="재생 진행" type="range" min={0} max={100} value={Math.round(progress * 100)} readOnly />
+          <input aria-label="재생 진행" type="range" min={0} max={100} value={Math.round(progress * 100)} onChange={(event) => seekTo(Number(event.target.value) / 100)} />
           <button type="button" onClick={() => { const next = !muted; setMuted(next); audioRef.current.setMuted(next); }}>{muted ? '음소거 해제' : '음소거'}</button>
-          <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.().catch(() => undefined); }}>전체화면</button>
+          <button type="button" onClick={() => {
+            const root = document.documentElement;
+            if (document.fullscreenElement) void document.exitFullscreen?.();
+            else if (root.requestFullscreen) void root.requestFullscreen().catch(() => document.querySelector('.cine-stage')?.classList.add('cine-fallback-full'));
+            else document.querySelector('.cine-stage')?.classList.add('cine-fallback-full');
+          }}>전체화면</button>
           <button type="button" onClick={() => setRepeat((value) => !value)}>{repeat ? '반복 켜짐' : '반복 꺼짐'}</button>
           <a href="#/">시연 종료</a>
         </div>

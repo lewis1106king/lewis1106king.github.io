@@ -1,4 +1,5 @@
 .cine-stage { position: relative; height: 100dvh; overflow: hidden; background: #050814; color: #e2e8f0; }
+.cine-stage.cine-fallback-full { position: fixed; inset: 0; z-index: 40; height: 100dvh; }
 .cine-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .cine-load { position: absolute; inset: 0; display: grid; place-items: center; background: #050814; z-index: 3; text-align: center; padding: 24px; }
 .cine-fallback-note { position: absolute; left: 12px; right: 12px; top: calc(40px + env(safe-area-inset-top)); z-index: 5; margin: 0; text-align: center; color: #fde68a; }

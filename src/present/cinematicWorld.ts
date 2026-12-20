@@ -216,9 +216,10 @@ export function createCinematicWorld(canvas: HTMLCanvasElement, quality: 'low' |
 
   const frame = (view: CinematicView, dt: number) => {
     const snap = view.snap;
-    terrain.visible = view.reveal > 0.15;
-    grid.visible = view.reveal > 0.05;
-    terrain.material.opacity = Math.min(1, view.reveal);
+    terrain.visible = view.reveal > 0.08;
+    grid.visible = view.reveal > 0.04;
+    terrain.scale.y = Math.max(0.02, Math.min(1, view.reveal));
+    grid.position.y = 0.4 * terrain.scale.y;
     if (snap) {
       updateZones(snap, view.scene);
       updateCells(snap, view.scene);
@@ -281,11 +282,18 @@ export function createCinematicWorld(canvas: HTMLCanvasElement, quality: 'low' |
     } else if (view.scene === 5 || view.scene === 6) {
       camGoal.pos.set(focusLocal.x + 46, 38, focusLocal.z + 52);
       camGoal.look.set(focusLocal.x, 8, focusLocal.z);
-    } else if (view.scene === 4 || view.scene === 8) {
-      camGoal.pos.set(focusLocal.x - 36, 42, focusLocal.z + 48);
+    } else if (view.scene === 4) {
+      const heading = ((focus?.heading ?? 0) * Math.PI) / 180;
+      camGoal.pos.set(focusLocal.x - Math.sin(heading) * 34, 28, focusLocal.z - Math.cos(heading) * 34);
+      camGoal.look.set(focusLocal.x, 8, focusLocal.z);
+    } else if (view.scene === 7) {
+      camGoal.pos.set(0, 132, 210);
+      camGoal.look.set(0, 8, 0);
+    } else if (view.scene === 8) {
+      camGoal.pos.set(focusLocal.x + 40, 36, focusLocal.z - 46);
       camGoal.look.set(focusLocal.x, 6, focusLocal.z);
     } else if (view.scene >= 9) {
-      camGoal.pos.set(0, 210, 280);
+      camGoal.pos.set(0, 230, 310);
       camGoal.look.set(0, 6, 0);
     } else {
       camGoal.pos.set(0, 168, 250);
