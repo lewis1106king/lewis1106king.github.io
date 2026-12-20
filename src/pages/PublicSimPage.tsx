@@ -4,15 +4,25 @@ import PublicShell from '../public/PublicShell';
 import SimMap from '../public/SimMap';
 import { defaultArea, defaultConfig, SearchSim, type SimConfig, type SimSnapshot } from '../sim/engine';
 import type { LatLng } from '../domain/rules';
+import { searchPlaces } from '../lib/geocode';
+import { ringAreaM2 } from '../algo/geo';
+import Sim3D from '../public/Sim3D';
 
-type ScenarioId = 'coop' | 'mountain' | 'lost' | 'battery' | 'wide';
+type ScenarioId = 'coop' | 'mountain' | 'urban' | 'forest' | 'disaster' | 'lost' | 'battery' | 'fault' | 'multi' | 'wide' | 'missing' | 'custom';
 
 const SCENARIOS: Array<{ id: ScenarioId; label: string; text: string }> = [
   { id: 'coop', label: '일반 협력 수색', text: '드론 3대가 구역을 나눠 찾습니다.' },
-  { id: 'mountain', label: '산악 지역 수색', text: '산지 지도 위에서 같은 방식으로 찾습니다. 실제 산악 구조가 아닙니다.' },
-  { id: 'lost', label: '통신 두절 대응', text: '수색 중 한 대의 통신이 끊기면 다른 드론이 이어받습니다.' },
-  { id: 'battery', label: '배터리 부족 대응', text: '한 대의 배터리가 부족해지면 남은 구역을 다시 맡깁니다.' },
-  { id: 'wide', label: '다중 드론 대규모 수색', text: '드론 10대가 넓은 구역을 나눕니다.' },
+  { id: 'mountain', label: '산악', text: '산지 지도입니다. 실제 산악 구조가 아닙니다.' },
+  { id: 'urban', label: '도심', text: '도심 지도 위의 모의 수색입니다.' },
+  { id: 'forest', label: '산림', text: '숲 지도 위의 모의 수색입니다.' },
+  { id: 'disaster', label: '재난', text: '넓은 구역을 빠르게 나눠 찾습니다.' },
+  { id: 'lost', label: '통신 두절', text: '한 대의 통신이 끊기면 다른 드론이 이어받습니다.' },
+  { id: 'battery', label: '배터리 부족', text: '배터리가 부족해지면 남은 구역을 다시 맡깁니다.' },
+  { id: 'fault', label: '기체 고장', text: '한 대가 고장 나면 남은 구역을 다시 맡깁니다.' },
+  { id: 'multi', label: '복수 장애', text: '두 대에 서로 다른 장애를 넣습니다.' },
+  { id: 'wide', label: '10대 이상', text: '드론 12대가 넓은 구역을 나눕니다.' },
+  { id: 'missing', label: '가상 실종자', text: '가상 신호만 표시합니다. 실제 탐지가 아닙니다.' },
+  { id: 'custom', label: '사용자 지정', text: '장소를 찾아 구역을 정합니다.' },
 ];
 
 function shift(area: LatLng[], dLat: number, dLng: number): LatLng[] {
@@ -27,12 +37,12 @@ function scaleArea(area: LatLng[], factor: number): LatLng[] {
 
 function configFor(id: ScenarioId, count: number, advanced: Partial<SimConfig>): SimConfig {
   const base = defaultArea();
-  const mountain = id === 'mountain';
-  const area = mountain ? shift(scaleArea(base, 0.85), 0.162, -0.012) : id === 'wide' ? scaleArea(base, 1.35) : base;
+  const mountain = id === 'mountain' || id === 'forest';
+  const area = mountain ? shift(scaleArea(base, 0.85), 0.162, -0.012) : id === 'wide' || id === 'disaster' ? scaleArea(base, 1.35) : id === 'urban' ? shift(base, -0.012, 0.018) : base;
   const home = { lat: area[0].lat - 0.0006, lng: (area[0].lng + area[1].lng) / 2 };
-  const fault = id === 'lost' ? 'lost' : id === 'battery' ? 'battery' : null;
+  const fault = id === 'lost' ? 'lost' : id === 'battery' ? 'battery' : id === 'fault' || id === 'multi' ? 'fault' : null;
   return defaultConfig({
-    droneCount: id === 'wide' ? 10 : count,
+    droneCount: id === 'wide' ? 12 : count,
     area,
     home,
     altitudeM: mountain ? 55 : 40,
@@ -70,6 +80,18 @@ export default function PublicSimPage() {
   const [delay, setDelay] = useState(0);
   const [altitude, setAltitude] = useState(40);
   const [policy, setPolicy] = useState<'nearest' | 'weighted'>('weighted');
+  const [wind, setWind] = useState(0);
+  const [fog, setFog] = useState(0);
+  const [rain, setRain] = useState(0);
+  const [batteryRate, setBatteryRate] = useState(1);
+  const [commsDrop, setCommsDrop] = useState(0);
+  const [view3d, setView3d] = useState(false);
+  const [fpv, setFpv] = useState(false);
+  const [selected, setSelected] = useState('D01');
+  const [place, setPlace] = useState('');
+  const [customArea, setCustomArea] = useState<LatLng[] | null>(null);
+  const [signal, setSignal] = useState(false);
+  const [found, setFound] = useState<'unknown' | 'found' | 'missed'>('unknown');
   const [satellite, setSatellite] = useState(true);
   const [running, setRunning] = useState(false);
   const [demo, setDemo] = useState(false);
@@ -82,8 +104,15 @@ export default function PublicSimPage() {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const config = useMemo(
-    () => configFor(scenario, count, { gpsNoiseM: noise, commsDelayMs: delay, altitudeM: altitude, policy }),
-    [scenario, count, noise, delay, altitude, policy],
+    () => {
+      const next = configFor(scenario, count, { gpsNoiseM: noise, commsDelayMs: delay, altitudeM: altitude, policy, windMps: wind, fog, rain, batteryRate, commsDrop });
+      if (scenario === 'custom' && customArea) {
+        next.area = customArea;
+        next.home = { lat: customArea[0].lat - 0.0004, lng: customArea[0].lng };
+      }
+      return next;
+    },
+    [scenario, count, noise, delay, altitude, policy, wind, fog, rain, batteryRate, commsDrop, customArea],
   );
 
   const rebuild = (next = config) => {
@@ -110,13 +139,24 @@ export default function PublicSimPage() {
       for (let i = 0; i < speed; i += 1) sim.step();
       const next = sim.snapshot();
       setSnap(next);
+      if (scenario === 'multi' && next.t >= 36 && next.drones[1] && !next.drones[1].lost) sim.inject('lost', next.drones[1].id);
       const failed = next.drones.find((drone) => drone.lost || drone.fault || drone.battery <= 15);
       if (failed) setFaultAt({ lat: failed.lat, lng: failed.lng });
+      if (scenario === 'missing') {
+        const target = { lat: (config.area[0].lat + config.area[2].lat) / 2, lng: (config.area[0].lng + config.area[2].lng) / 2 };
+        const near = next.drones.some((drone) => drone.flying && Math.hypot(drone.lat - target.lat, drone.lng - target.lng) < 0.00035);
+        if (near) setSignal(true);
+      }
+      if (next.done) {
+        const records = JSON.parse(localStorage.getItem('teams-records') ?? '[]') as unknown[];
+        records.unshift({ at: new Date().toISOString(), scenario, drones: next.drones.length, photo: next.progress.photo, time: next.t, success: next.progress.photo >= 0.999 });
+        localStorage.setItem('teams-records', JSON.stringify(records.slice(0, 30)));
+      }
       if (demo) setWall((Date.now() - demoStarted.current) / 1000);
       if (next.done || (demo && (Date.now() - demoStarted.current) / 1000 >= 80)) setRunning(false);
     }, 160);
     return () => window.clearInterval(timer);
-  }, [running, speed, demo]);
+  }, [running, speed, demo, scenario, config.area]);
 
   const startDemo = () => {
     const demoConfig = configFor('lost', 3, { failAtS: 28, failKind: 'lost', policy: 'weighted' });
@@ -169,7 +209,7 @@ export default function PublicSimPage() {
           ))}
         </div>
         <div className="sim-stage">
-          <SimMap snap={snap} satellite={satellite || scenario === 'mountain'} home={config.home} faultAt={faultAt} />
+          {view3d ? <Sim3D snap={snap} followId={selected} fpv={fpv} /> : <SimMap snap={snap} satellite={satellite || scenario === 'mountain' || scenario === 'forest'} home={config.home} faultAt={faultAt} />}
           <aside>
             <p className="sim-message" role="status">{plainMessage(snap)}</p>
             <p>촬영 {photo}% · 확인 {confirmed}%</p>
@@ -186,12 +226,56 @@ export default function PublicSimPage() {
               <button type="button" onClick={() => { void rootRef.current?.requestFullscreen?.(); }}>전체화면</button>
               <button type="button" onClick={startDemo}>자동 시연</button>
               <button type="button" onClick={() => setSatellite((value) => !value)}>{satellite ? '일반 지도' : '위성 지도'}</button>
+              <button type="button" onClick={() => setView3d((value) => !value)}>{view3d ? '2D 지도' : '3D 지도'}</button>
+              <button type="button" onClick={() => setFpv((value) => !value)}>{fpv ? '추적 시점' : '1인칭 시점'}</button>
             </div>
+            <p>환경 모델: 속도 = max(2, 순항속도 − 바람). 강수와 배터리 배율은 에너지 사용량에 곱합니다. 안개는 촬영 고도를 최대 35% 줄이고 위치 오차를 더합니다. 통신 불안은 매 이동마다 그 확률로 수신 기록을 건너뜁니다. 비행 물리 시뮬레이터가 아닙니다.</p>
+            <label>바람 {wind}m/s<input type="range" min={0} max={8} step={0.5} value={wind} onChange={(event) => setWind(Number(event.target.value))} /></label>
+            <label>안개 {fog}<input type="range" min={0} max={1} step={0.1} value={fog} onChange={(event) => setFog(Number(event.target.value))} /></label>
+            <label>강수 {rain}<input type="range" min={0} max={1} step={0.1} value={rain} onChange={(event) => setRain(Number(event.target.value))} /></label>
+            <label>배터리 소모 배율 {batteryRate}<input type="range" min={0.5} max={2} step={0.1} value={batteryRate} onChange={(event) => setBatteryRate(Number(event.target.value))} /></label>
+            <label>통신 불안 {commsDrop}<input type="range" min={0} max={0.4} step={0.05} value={commsDrop} onChange={(event) => setCommsDrop(Number(event.target.value))} /></label>
+            <label>선택 드론
+              <select value={selected} onChange={(event) => setSelected(event.target.value)}>
+                {(snap?.drones ?? []).map((drone) => <option key={drone.id} value={drone.id}>{drone.callsign}</option>)}
+              </select>
+            </label>
+            {snap?.drones.filter((drone) => drone.id === selected).map((drone) => (
+              <p key={drone.id}>{drone.callsign} · 배터리 {drone.battery.toFixed(0)}% · 속도 {drone.speed.toFixed(1)}m/s · 고도 {drone.alt.toFixed(0)}m · 통신 {Math.round(drone.linkQuality * 100)}% · 구역 {drone.partitionId ?? '없음'}</p>
+            ))}
+            {scenario === 'custom' ? (
+              <div>
+                <label>장소<input value={place} onChange={(event) => setPlace(event.target.value)} /></label>
+                <button type="button" onClick={() => {
+                  void searchPlaces(place).then((hits) => {
+                    const hit = hits[0];
+                    if (!hit) return;
+                    const d = 0.0016;
+                    setCustomArea([
+                      { lat: hit.lat - d, lng: hit.lng - d },
+                      { lat: hit.lat - d, lng: hit.lng + d },
+                      { lat: hit.lat + d, lng: hit.lng + d },
+                      { lat: hit.lat + d, lng: hit.lng - d },
+                    ]);
+                  });
+                }}>이 위치에 사각형 구역</button>
+                <p>{customArea ? `면적 ${Math.round(ringAreaM2(customArea)).toLocaleString('ko-KR')}㎡ · 시뮬레이션` : '구역이 아직 없습니다.'}</p>
+              </div>
+            ) : null}
+            {scenario === 'missing' ? (
+              <div>
+                <p>가상 탐지입니다. 실제 인공지능 판별이 아닙니다.</p>
+                <p>{signal ? '가상 카메라와 가상 열화상 화면에 신호가 있습니다.' : '아직 가상 신호가 없습니다.'}</p>
+                <button type="button" disabled={!signal} onClick={() => setFound('found')}>발견으로 판단</button>
+                <button type="button" onClick={() => setFound('missed')}>미발견으로 판단</button>
+                <p>판단 {found === 'unknown' ? '없음' : found === 'found' ? '발견' : '미발견'} · 시뮬 시간 {snap?.t.toFixed(1) ?? '0'}초</p>
+              </div>
+            ) : null}
             <details>
               <summary>고급 설정</summary>
               <label>드론 수
                 <select value={count} onChange={(event) => setCount(Number(event.target.value))}>
-                  {[1, 3, 5, 10].map((value) => <option key={value} value={value}>{value}대</option>)}
+                  {[1, 3, 5, 10, 12].map((value) => <option key={value} value={value}>{value}대</option>)}
                 </select>
               </label>
               <label>GPS 오차 {noise}m<input type="range" min={0} max={8} step={0.5} value={noise} onChange={(event) => setNoise(Number(event.target.value))} /></label>

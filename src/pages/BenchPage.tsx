@@ -99,6 +99,34 @@ export default function BenchPage() {
               ))}
             </div>
             <p>10대에서 촬영이 끝나지 않거나 시간이 넘치면 성공으로 세지 않습니다. 구역을 잘게 나누면 이웃 드론의 카메라 범위가 겹칠 수 있습니다.</p>
+            <p>
+              <button type="button" className="btn-line" onClick={() => {
+                const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'benchmark-results.json';
+                link.click();
+                URL.revokeObjectURL(url);
+              }}>JSON 내려받기</button>
+              <button type="button" className="btn-line" onClick={() => {
+                const lines = ['droneCount,policy,failKind,n,completionMean,completionStd,overlapMean,successRate', ...report.aggregates.map((row) => `${row.droneCount},${row.policy},${row.failKind},${row.n},${row.completionMean},${row.completionStd},${row.overlapMean},${row.successRate}`)];
+                const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'benchmark-results.csv';
+                link.click();
+                URL.revokeObjectURL(url);
+              }}>CSV 내려받기</button>
+            </p>
+            <div className="bars" aria-label="촬영 완료율 막대">
+              {headline.map((item) => (
+                <p key={`bar-${item.count}`}>드론 {item.count}대 가중치 촬영 {item.weighted ? pct(item.weighted.completionMean) : '—'}
+                  <span style={{ display: 'block', height: 10, width: `${Math.round((item.weighted?.completionMean ?? 0) * 100)}%`, background: '#1d4ed8' }} />
+                </p>
+              ))}
+            </div>
             <details>
               <summary>자세한 측정값 보기</summary>
               <p>시드 {report.seeds.join(', ')} · 문제 발생 {report.failAtS}초 · {report.command} · {report.generatedAt}</p>

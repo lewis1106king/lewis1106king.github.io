@@ -69,6 +69,11 @@ export type SimConfig = {
   airframes?: Airframe[];
   batteries?: number[];
   speeds?: number[];
+  windMps?: number;
+  fog?: number;
+  rain?: number;
+  batteryRate?: number;
+  commsDrop?: number;
 };
 
 export type SimSnapshot = {
@@ -117,6 +122,11 @@ export function defaultConfig(partial: Partial<SimConfig> = {}): SimConfig {
     heartbeatTimeoutS: 4,
     dt: 0.5,
     maxTimeS: 900,
+    windMps: 0,
+    fog: 0,
+    rain: 0,
+    batteryRate: 1,
+    commsDrop: 0,
     ...partial,
   };
 }
@@ -434,28 +444,34 @@ export class SearchSim {
     }
     const here = { lat: drone.lat, lng: drone.lng };
     const gap = movedMeters(here, target);
-    const step = drone.cruiseMps * dt;
+    const wind = this.config.windMps ?? 0;
+    const cruise = Math.max(2, drone.cruiseMps - wind);
+    const step = cruise * dt;
     drone.heading = headingDeg(here, target);
     if (gap <= Math.max(step, 3)) {
       drone.lat = target.lat;
       drone.lng = target.lng;
       drone.pathIndex += 1;
-      drone.speed = drone.cruiseMps;
+      drone.speed = cruise;
     } else {
       const next = lerp(here, target, step / gap);
-      const seen = noisy(next, drone.gpsNoiseM, this.rng);
+      const fogNoise = (this.config.fog ?? 0) * 4;
+      const seen = noisy(next, drone.gpsNoiseM + fogNoise, this.rng);
       drone.lat = seen.lat;
       drone.lng = seen.lng;
-      drone.speed = drone.cruiseMps;
+      drone.speed = cruise;
     }
     const moved = movedMeters(here, { lat: drone.lat, lng: drone.lng });
     drone.distanceM += moved;
-    const used = energyWh(moved, drone.cruiseMps, airframeOf(drone.airframe), dt * 0.15);
+    const rain = this.config.rain ?? 0;
+    const rate = this.config.batteryRate ?? 1;
+    const used = energyWh(moved, cruise, airframeOf(drone.airframe), dt * 0.15) * rate * (1 + rain);
     drone.battery = batteryAfter(drone.battery, used, airframeOf(drone.airframe));
     drone.trail = [...drone.trail, { lat: drone.lat, lng: drone.lng }].slice(-400);
     const hearAt = this.t + drone.commsDelayMs / 1000;
     this.pendingHeard.push({ at: hearAt, droneId: drone.id });
-    if (drone.commsDelayMs <= 0) drone.lastHeardMs = this.t;
+    const drop = this.config.commsDrop ?? 0;
+    if (drone.commsDelayMs <= 0 && this.rng() >= drop) drone.lastHeardMs = this.t;
     drone.linkQuality = drone.lost ? 0 : Math.max(0.25, 0.95 - drone.commsDelayMs / 4000 - randRange(this.rng, 0, 0.04));
   }
 
@@ -471,10 +487,11 @@ export class SearchSim {
   private markCoverage(): void {
     for (const drone of this.drones) {
       if (drone.lost || drone.fault || drone.alt < 8) continue;
+      const fog = this.config.fog ?? 0;
       this.cells = markFootprint(
         this.cells,
         { lat: drone.lat, lng: drone.lng },
-        drone.alt,
+        Math.max(8, drone.alt * (1 - 0.35 * fog)),
         this.config.camera,
         drone.id,
         drone.flying,

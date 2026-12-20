@@ -155,7 +155,7 @@ export default function MapCanvas({
     map.on('zoomend', remember);
     mapRef.current = map;
     const frame = window.requestAnimationFrame(() => map.invalidateSize());
-    if (closeUp) map.locate({ setView: true, maxZoom: 19, enableHighAccuracy: true });
+    if (closeUp && zones.length === 0) map.locate({ setView: true, maxZoom: 19, enableHighAccuracy: true });
     return () => {
       window.cancelAnimationFrame(frame);
       map.remove();

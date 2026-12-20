@@ -20,6 +20,12 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .hero-sim .sim-map, .story-map .sim-map, .sim-stage .sim-map { height: 340px; }
 .sim-map-wrap { position: relative; }
 .sim-map { width: 100%; background: #0f172a; }
+.sim-3d, .sim-page > .sim-map-wrap .sim-map { height: min(68vh, 680px); }
+.drone3d { width: 28px; height: 28px; }
+.drone3d i { display: block; width: 18px; height: 18px; margin: 0 auto; border: 2px solid #f8fafc; border-radius: 50%; background: #38bdf8; animation: spin 0.4s linear infinite; }
+.drone3d b { display: block; color: #f8fafc; font-size: 11px; text-align: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .drone3d i { animation: none; } }
 .tile-note { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 4px 6px; background: #0f172a; color: #f8fafc; font-size: 12px; z-index: 4; }
 .sim-site, .sim-site p, .sim-site span, .sim-site label, .sim-site button, .sim-site summary { color: #f1f5f9; }
 .fine-dark, .scenario-row span { color: #e2e8f0; }
@@ -55,7 +61,7 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .sim-page { padding: 16px 18px 28px; }
 .sim-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .sim-head h1 { margin: 4px 0 12px; font-size: clamp(24px, 3vw, 36px); }
-.scenario-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.scenario-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .scenario-row button, .sim-controls button, .sim-page select { background: #111C2E; color: #e2e8f0; border: 1px solid #263449; border-radius: 12px; padding: 8px; text-align: left; white-space: normal; }
 .plain select { margin-left: 8px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
 .scenario-row button.on, .sim-controls button:first-child { background: #1d4ed8; border-color: #1d4ed8; }

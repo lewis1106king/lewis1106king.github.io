@@ -18,7 +18,7 @@ export default function GuidePage() {
           <li>여러 기기 맞춤은 공개 MQTT 중계를 쓰는 개발·시연 환경입니다. 코드를 아는 기기는 상태를 볼 수 있습니다.</li>
           <li>사진과 마지막 목격 위치는 공개 중계로 올리지 않고 이 브라우저에 둡니다.</li>
         </ul>
-        <p><a href="#/workspace">실제 드론 관제로 이동</a></p>
+        <p><a href="#/control">관제센터로 이동</a> · <a href="#/present">발표 모드</a> · <a href="#/records">모의 기록</a></p>
       </main>
     </PublicShell>
   );

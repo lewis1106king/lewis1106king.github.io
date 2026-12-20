@@ -640,7 +640,8 @@ html[data-night="1"] .mode-pill.hw { background: #1d3328; color: #b7dcc6; }
 .mission-ops .ops { height: 100%; }
 .mission-ops .sheet { position: static; width: auto; max-height: none; box-shadow: none; }
 .mission-ops .map-tools { top: 12px; left: 12px; }
-.mission-ops .place-bar { position: absolute; z-index: 3; }
+.mission-ops .ops-map { position: relative; }
+.mission-ops .place-bar { position: absolute; z-index: 5; top: 8px; left: 8px; right: 8px; max-width: 420px; }
 .mission-ops .float-bar { display: none; }
 @media (max-width: 900px) {
   .mission-ops .ops-status { max-height: 64px; overflow: auto; }

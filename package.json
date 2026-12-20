@@ -17,6 +17,7 @@
     "framer-motion": "^14.14.0",
     "leaflet": "^1.9.4",
     "lucide-react": "latest",
+    "maplibre-gl": "^6.23.0",
     "qrcode": "^1.5.4",
     "react": "latest",
     "react-dom": "latest",

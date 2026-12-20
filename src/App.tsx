@@ -17,6 +17,8 @@ import BenchPage from './pages/BenchPage';
 import ControlPage from './pages/ControlPage';
 import ComparePage from './pages/ComparePage';
 import BusinessPage from './pages/BusinessPage';
+import RecordsPage from './pages/RecordsPage';
+import PresentPage from './pages/PresentPage';
 import { EvidencePage, FleetPage, LogsPage, SettingsPage } from './pages/SupportPages';
 import { loadLook, applyLook } from './lib/look-store';
 import { listMissions } from './sync/db';
@@ -34,6 +36,8 @@ type Route =
   | { name: 'control' }
   | { name: 'compare' }
   | { name: 'business' }
+  | { name: 'records' }
+  | { name: 'present' }
   | { name: 'ops' }
   | { name: 'fleet' }
   | { name: 'evidence' }
@@ -61,6 +65,8 @@ function parseRoute(): Route {
   if (hash.startsWith('/control')) return { name: 'control' };
   if (hash.startsWith('/compare')) return { name: 'compare' };
   if (hash.startsWith('/business')) return { name: 'business' };
+  if (hash.startsWith('/records')) return { name: 'records' };
+  if (hash.startsWith('/present')) return { name: 'present' };
   if (hash.startsWith('/ops')) return { name: 'ops' };
   if (hash.startsWith('/fleet')) return { name: 'fleet' };
   if (hash.startsWith('/evidence')) return { name: 'evidence' };
@@ -90,7 +96,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>(parseRoute);
   const me = selfId();
   const look = useLook();
-  const publicRoute = route.name === 'home' || route.name === 'tech' || route.name === 'guide' || route.name === 'lab' || route.name === 'bench' || route.name === 'control' || route.name === 'compare' || route.name === 'business';
+  const publicRoute = route.name === 'home' || route.name === 'tech' || route.name === 'guide' || route.name === 'lab' || route.name === 'bench' || route.name === 'control' || route.name === 'compare' || route.name === 'business' || route.name === 'records' || route.name === 'present';
 
   useEffect(() => {
     if (!publicRoute) applyLook(loadLook());
@@ -114,6 +120,8 @@ export default function App() {
   if (route.name === 'control') return <ControlPage />;
   if (route.name === 'compare') return <ComparePage />;
   if (route.name === 'business') return <BusinessPage />;
+  if (route.name === 'records') return <RecordsPage />;
+  if (route.name === 'present') return <PresentPage />;
 
   let screen = <WorkspacePage onStart={() => go('/start')} onJoin={() => go('/join')} onLab={() => go('/lab')} onBench={() => go('/bench')} onOpen={(code) => go(`/m/${code}`)} />;
   if (route.name === 'start') screen = <WizardPage onCreated={(code) => go(`/s/${code}`)} onHome={() => go('/')} />;
