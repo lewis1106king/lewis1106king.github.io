@@ -26,6 +26,8 @@ export default function Sim3D({
   fitArea = false,
   quality = 'normal',
   cameraMode = 'overview',
+  autoCamera = true,
+  onUserMove,
 }: {
   snap: SimSnapshot | null;
   followId: string | null;
@@ -33,6 +35,8 @@ export default function Sim3D({
   fitArea?: boolean;
   quality?: 'low' | 'normal' | 'high';
   cameraMode?: 'overview' | 'follow' | 'chase' | 'fault' | 'result';
+  autoCamera?: boolean;
+  onUserMove?: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -41,9 +45,12 @@ export default function Sim3D({
   const target = useRef<Map<string, { lat: number; lng: number; heading: number; failed: boolean; color: string; callsign: string }>>(new Map());
   const [label, setLabel] = useState('3D 지형 불러오는 중');
   const [failed, setFailed] = useState(false);
-  const fitted = useRef(false);
+  const fitted = useRef<string | null>(null);
   const poses = useRef<DronePose[]>([]);
+  const poseMeta = useRef<Map<string, { alt: number; failed: boolean; color: string; selected: boolean }>>(new Map());
   const layerRef = useRef<ReturnType<typeof createDroneLayer> | null>(null);
+  const userMove = useRef(onUserMove);
+  userMove.current = onUserMove;
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
@@ -88,6 +95,11 @@ export default function Sim3D({
       return undefined;
     }
     mapRef.current = map;
+    const markUserMove = () => userMove.current?.();
+    map.on('dragstart', markUserMove);
+    map.on('zoomstart', (event) => { if (event.originalEvent) markUserMove(); });
+    map.on('rotatestart', (event) => { if (event.originalEvent) markUserMove(); });
+    map.on('pitchstart', (event) => { if (event.originalEvent) markUserMove(); });
     map.on('load', () => {
       try {
         map.setTerrain({ source: 'dem', exaggeration: 1 });
@@ -132,6 +144,19 @@ export default function Sim3D({
         const lng = now.lng + (goal.lng - now.lng) * 0.2;
         const heading = turnToward(now.heading, goal.heading, 0.16);
         shown.current.set(id, { lat, lng, heading });
+        const meta = poseMeta.current.get(id);
+        if (meta) {
+          const pose = poses.current.find((item) => item.id === id);
+          if (pose) {
+            pose.lat = lat;
+            pose.lng = lng;
+            pose.heading = heading;
+            pose.alt = meta.alt;
+            pose.failed = meta.failed;
+            pose.color = meta.color;
+            pose.selected = meta.selected;
+          }
+        }
         const marker = markers.current.get(id);
         if (!marker) continue;
         marker.setLngLat([lng, lat]);
@@ -141,6 +166,7 @@ export default function Sim3D({
           body.style.color = goal.failed ? '#EF4444' : goal.color;
         }
       }
+      mapRef.current?.triggerRepaint();
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
@@ -237,25 +263,33 @@ export default function Sim3D({
         shown.current.delete(id);
       }
     }
-    if (fitArea && !fitted.current && snap.partitions.length) {
+    const fitKey = `${autoCamera}:${cameraMode}`;
+    if (autoCamera && fitArea && snap.partitions.length && fitted.current !== fitKey) {
       const bounds = new maplibregl.LngLatBounds();
       snap.partitions.forEach((part) => part.path.forEach((point) => bounds.extend([point.lng, point.lat])));
       if (!bounds.isEmpty()) {
         map.fitBounds(bounds, { padding: { top: 88, bottom: 176, left: 36, right: 36 }, duration: 800, pitch: 52, maxZoom: 16.5 });
-        fitted.current = true;
+        fitted.current = fitKey;
       }
     }
-    poses.current = snap.drones.map((drone, index) => ({
-      id: drone.id,
-      lng: drone.lng,
-      lat: drone.lat,
-      alt: drone.alt,
-      heading: drone.heading,
-      color: colorOf(index),
-      failed: drone.lost || drone.fault,
-      selected: drone.id === followId,
-    }));
+    poses.current = snap.drones.map((drone, index) => {
+      const shownPose = shown.current.get(drone.id);
+      const failed = drone.lost || drone.fault;
+      const color = colorOf(index);
+      poseMeta.current.set(drone.id, { alt: drone.alt, failed, color, selected: drone.id === followId });
+      return {
+        id: drone.id,
+        lng: shownPose?.lng ?? drone.lng,
+        lat: shownPose?.lat ?? drone.lat,
+        alt: drone.alt,
+        heading: shownPose?.heading ?? drone.heading,
+        color,
+        failed,
+        selected: drone.id === followId,
+      };
+    });
     map.triggerRepaint();
+    if (!autoCamera) return;
     const follow = snap.drones.find((drone) => drone.id === followId) ?? snap.drones[0];
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const duration = reduce ? 0 : 900;
@@ -272,7 +306,7 @@ export default function Sim3D({
     } else if (follow && followId) {
       map.easeTo({ center: [follow.lng, follow.lat], zoom: 15.6, pitch: 62, duration });
     }
-  }, [snap, followId, fpv, fitArea, cameraMode]);
+  }, [snap, followId, fpv, fitArea, cameraMode, autoCamera]);
 
   return (
     <div className="sim-map-wrap">

@@ -133,12 +133,12 @@ export default function SimMap({
         const point = map.latLngToContainerPoint(marker.getLatLng());
         const el = marker.getElement();
         if (!el) continue;
-        let dx = (placed.length - 1) * 42 - 42;
-        let dy = -28;
+        let dx = (placed.length - 1) * 36;
+        let dy = -36 - placed.length * 18;
         for (const other of placed) {
-          if (Math.hypot(point.x + dx - (other.x + other.dx), point.y + dy - (other.y + other.dy)) < 52) {
-            dx += 34;
-            dy -= 16;
+          if (Math.hypot(point.x + dx - (other.x + other.dx), point.y + dy - (other.y + other.dy)) < 64) {
+            dx += placed.length % 2 === 0 ? 40 : -40;
+            dy -= 22;
           }
         }
         const size = map.getSize();
@@ -163,7 +163,7 @@ export default function SimMap({
       window.clearTimeout(resizeEarly);
       window.clearTimeout(resizeLate);
       window.removeEventListener('resize', resize);
-      map.remove();
+      try { map.remove(); } catch { /* 지도 해제 중 위치 계산이 비어도 화면 전환은 계속한다. */ }
       mapRef.current = null;
       layerRef.current = null;
       tilesRef.current = null;

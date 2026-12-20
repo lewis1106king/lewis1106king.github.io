@@ -68,7 +68,18 @@ export default function PresentPage() {
   const repeatTimer = useRef<number | null>(null);
   const faultSeenAt = useRef<number | null>(null);
   const home = defaultConfig().home;
-  const step = stepOf(snap, started, faultHold);
+  const rawStep = stepOf(snap, started, faultHold);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (rawStep < step) {
+      setStep(rawStep);
+      return undefined;
+    }
+    if (rawStep === step) return undefined;
+    const dwell = step >= 3 && rawStep >= 4 ? 900 : 0;
+    const timer = window.setTimeout(() => setStep((current) => Math.min(rawStep, current + 1)), dwell);
+    return () => window.clearTimeout(timer);
+  }, [rawStep, step]);
   const pace = PACE[paceMode];
 
   const boot = () => {
@@ -217,9 +228,11 @@ export default function PresentPage() {
             snap={snap}
             followId={step === 4 || step === 5 ? lostDrone?.id ?? null : step >= 6 ? receiver : null}
             fpv={false}
-            fitArea={step < 4 || step === 8}
+            fitArea={step < 3 || step === 8}
             quality={quality === 'auto' ? (window.innerWidth < 900 ? 'low' : 'normal') : quality}
             cameraMode={step === 4 || step === 5 ? 'fault' : step === 6 ? 'follow' : step === 3 || step === 7 ? 'chase' : step === 8 ? 'result' : 'overview'}
+            autoCamera={autoCamera}
+            onUserMove={() => setAutoCamera(false)}
           />
         ) : (
           <SimMap

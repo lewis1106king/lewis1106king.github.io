@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as maplibregl from 'maplibre-gl';
-import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl';
+import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from 'maplibre-gl';
 
 export type DronePose = {
   id: string;
@@ -37,7 +37,20 @@ function makeDrone(color: string): THREE.Group {
   nose.rotation.x = Math.PI / 2;
   nose.position.set(0, 0.1, 1.1);
   group.add(nose);
+  group.traverse((child) => {
+    child.frustumCulled = false;
+  });
   return group;
+}
+
+function mercatorMatrix(pose: DronePose, ground: number): THREE.Matrix4 {
+  const merc = maplibregl.MercatorCoordinate.fromLngLat([pose.lng, pose.lat], ground + Math.max(pose.alt, 1.5));
+  const scale = merc.meterInMercatorCoordinateUnits() * 7 * (pose.selected ? 1.15 : 1);
+  return new THREE.Matrix4()
+    .makeTranslation(merc.x, merc.y, merc.z)
+    .scale(new THREE.Vector3(scale, -scale, scale))
+    .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), Math.PI / 2))
+    .multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 1, 0), (-pose.heading * Math.PI) / 180));
 }
 
 export function createDroneLayer(getPoses: () => DronePose[], quality: 'low' | 'normal' | 'high'): CustomLayerInterface & { setMap: (map: MapLibreMap) => void } {
@@ -55,14 +68,17 @@ export function createDroneLayer(getPoses: () => DronePose[], quality: 'low' | '
     onAdd(_map, gl) {
       scene = new THREE.Scene();
       camera = new THREE.Camera();
-      scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-      const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      const sun = new THREE.DirectionalLight(0xffffff, 0.85);
       sun.position.set(0, -70, 100);
       scene.add(sun);
+      const fill = new THREE.DirectionalLight(0xffffff, 0.45);
+      fill.position.set(0, 70, 100);
+      scene.add(fill);
       renderer = new THREE.WebGLRenderer({ canvas: _map.getCanvas(), context: gl as WebGLRenderingContext, antialias: quality !== 'low' });
       renderer.autoClear = false;
     },
-    render(_gl, options) {
+    render(_gl, options: CustomRenderMethodInput) {
       if (!renderer || !scene || !camera || !map) return;
       const poses = getPoses();
       const live = new Set(poses.map((pose) => pose.id));
@@ -73,6 +89,9 @@ export function createDroneLayer(getPoses: () => DronePose[], quality: 'low' | '
         }
       }
       const spin = quality === 'low' ? 0 : performance.now() / 40;
+      const projection = options.defaultProjectionData?.mainMatrix ?? options.modelViewProjectionMatrix;
+      const base = new THREE.Matrix4().fromArray(Array.from(projection as ArrayLike<number>));
+      for (const model of models.values()) model.visible = false;
       for (const pose of poses) {
         let model = models.get(pose.id);
         const color = pose.failed ? '#ef4444' : pose.color;
@@ -81,25 +100,22 @@ export function createDroneLayer(getPoses: () => DronePose[], quality: 'low' | '
           models.set(pose.id, model);
           scene.add(model);
         }
+        model.visible = true;
         model.traverse((child) => {
           if (child instanceof THREE.Mesh && child.name !== 'rotor' && child.material instanceof THREE.MeshLambertMaterial && child.geometry instanceof THREE.BoxGeometry) {
             child.material.color.set(color);
           }
           if (child.name === 'rotor') child.rotation.y = spin;
         });
-        const merc = maplibregl.MercatorCoordinate.fromLngLat([pose.lng, pose.lat], pose.alt);
-        const scale = merc.meterInMercatorCoordinateUnits() * (pose.selected ? 1.25 : 1);
-        model.position.set(merc.x, merc.y, merc.z);
-        model.scale.set(scale, scale, scale);
-        model.rotation.x = Math.PI / 2;
-        model.rotation.z = (-pose.heading * Math.PI) / 180;
+        const ground = map.queryTerrainElevation([pose.lng, pose.lat]) ?? 0;
+        camera.projectionMatrix = base.clone().multiply(mercatorMatrix(pose, ground));
+        camera.projectionMatrixInverse = camera.projectionMatrix.clone().invert();
+        renderer.resetState();
+        renderer.render(scene, camera);
+        model.visible = false;
       }
-      const matrix = (options as { defaultProjectionData?: { mainMatrix: number[] }; modelViewProjectionMatrix: number[] }).defaultProjectionData?.mainMatrix
-        ?? options.modelViewProjectionMatrix;
-      camera.projectionMatrix = new THREE.Matrix4().fromArray(Array.from(matrix as ArrayLike<number>));
-      camera.projectionMatrixInverse = camera.projectionMatrix.clone().invert();
-      renderer.resetState();
-      renderer.render(scene, camera);
+      for (const model of models.values()) model.visible = true;
+      if (quality !== 'low') map.triggerRepaint();
     },
     onRemove() {
       models.clear();

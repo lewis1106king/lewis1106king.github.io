@@ -46,7 +46,7 @@ export default function HeroSim() {
         <span>촬영 완료율 {photo}%</span>
       </div>
       {use3d ? (
-        <Suspense fallback={<SimMap snap={snap} satellite home={home} camera="area" />}>
+        <Suspense fallback={<div className="sim-map sim-3d" aria-label="3D 시뮬레이션 불러오는 중" />}>
           <Sim3D snap={snap} followId={null} fpv={false} fitArea quality="low" cameraMode="overview" />
         </Suspense>
       ) : (

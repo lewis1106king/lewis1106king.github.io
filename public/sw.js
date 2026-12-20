@@ -1,5 +1,5 @@
 const BASE = new URL(self.registration.scope).pathname;
-const CACHE = `suseak-live-v17:${BASE}`;
+const CACHE = `suseak-live-v18:${BASE}`;
 const SHELL = [BASE, `${BASE}index.html`, `${BASE}icon.svg`];
 
 self.addEventListener('install', (event) => {
