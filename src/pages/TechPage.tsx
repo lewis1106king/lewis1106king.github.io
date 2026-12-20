@@ -29,6 +29,12 @@ export default function TechPage() {
           </tbody>
         </table>
         <p>이 비중은 프로그램에 들어 있는 값입니다. 실제 구조에서 더 빠르다는 뜻은 아닙니다.</p>
+        <h2>발표에서 말한 변화</h2>
+        <p>처음에는 한 기기에서만 쓰고, 사람이 승인해야 다른 드론이 이어받았습니다. 이후 6자리 코드나 QR과 이름만으로 참여하게 바꿨고, 멈춤을 알아채면 다른 드론이 남은 구역을 이어받게 했습니다. 발표 설명은 가장 가까운 드론이 이어받는 방식이었습니다. 지금 시뮬레이터는 거리와 함께 배터리, 통신도 비교합니다.</p>
+        <h2>출발이 된 숫자</h2>
+        <p>2025년 한 해 실종 신고는 실종아동등 54,569건(<a href="https://www.index.go.kr/unity/potal/main/EachDtlPageDetail.do?idx_cd=1610">e-나라지표, 경찰청</a>)과 성인 70,814건(<a href="https://www.ngetnews.com/news/articleView.html?idxno=553151">뉴스저널리즘, 국회입법조사처 분석</a>)을 더한 125,383건입니다. 2026.12.15 확인.</p>
+        <p>드론 1대 최대 비행 시간은 DJI 공식 사양 <a href="https://enterprise.dji.com/matrice-30/specs">Matrice 30 41분</a>, <a href="https://enterprise.dji.com/mavic-3-enterprise/specs">Mavic 3E 45분</a>, <a href="https://enterprise.dji.com/matrice-350-rtk/specs">Matrice 350 RTK 55분</a>이며 바람과 짐이 없는 조건입니다. 실제 비행은 더 짧을 수 있습니다. 2026.12.15 확인.</p>
+        <p>실제 드론 연결은 모의 테스트까지입니다. 실제 비행 시험과 수색 봉사단의 사용 반응은 아직 확인하지 않았습니다.</p>
       </main>
     </PublicShell>
   );

@@ -4,6 +4,15 @@ import SimMap from '../public/SimMap';
 import { defaultConfig, SearchSim, type SimSnapshot } from '../sim/engine';
 
 const STEPS = ['소개', '출발', '구역 분담', '수색', '가상 장애', '재배정', '결과'];
+const CAPTIONS = [
+  '세 대가 같은 구역에서 수색을 준비합니다.',
+  '가상 드론이 이륙 지점에서 출발합니다.',
+  '각 드론이 서로 다른 구역을 맡습니다.',
+  '맡은 구역을 오가며 촬영합니다.',
+  '한 대의 통신이 끊긴 상태를 표시합니다.',
+  '남은 구역을 다른 드론이 이어받습니다.',
+  '촬영한 곳과 남은 곳을 구분합니다.',
+];
 
 export default function PresentPage() {
   const [snap, setSnap] = useState<SimSnapshot | null>(null);
@@ -46,6 +55,7 @@ export default function PresentPage() {
       <main className="sim-page">
         <p className="sim-label">모의 시연 · 실제 비행 아님</p>
         <h1>{STEPS[step]}</h1>
+        <p className="present-caption">{CAPTIONS[step]}</p>
         <p>시뮬레이션 시간 {snap?.t.toFixed(1) ?? '0'}초 · 촬영 {Math.round((snap?.progress.photo ?? 0) * 100)}%</p>
         <div className="sim-controls">
           <button type="button" onClick={() => setRunning(true)}>발표 시작</button>

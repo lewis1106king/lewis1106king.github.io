@@ -9,13 +9,15 @@ function colorOf(index: number): string {
   return COLORS[index % COLORS.length];
 }
 
-function droneIcon(color: string, heading: number, failed: boolean): L.DivIcon {
+function droneIcon(color: string, heading: number, failed: boolean, callsign: string): L.DivIcon {
   const fill = failed ? '#EF4444' : color;
+  const slot = Number(callsign.replace(/\D/g, '')) || 1;
+  const shift = ((slot - 1) % 4) * 14 - 14;
   return L.divIcon({
     className: 'sim-drone',
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    html: `<span style="transform:rotate(${heading}deg);color:${fill}" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><path fill="currentColor" d="M16 3l3.2 8.2L28 14l-8.8 2.6L16 29l-3.2-12.4L4 14l8.8-2.8z"/></svg></span>`,
+    iconSize: [36, 44],
+    iconAnchor: [18, 16],
+    html: `<span style="display:block;transform:translateX(${shift}px)"><span class="sim-drone-body" style="transform:rotate(${heading}deg);color:${fill}" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><circle cx="8" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="24" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11h10v10H11z" fill="currentColor"/><path d="M16 6v20M6 16h20" stroke="currentColor" stroke-width="1.4"/></svg></span><b>${callsign}</b></span>`,
   });
 }
 
@@ -40,6 +42,7 @@ export default function SimMap({
   const shown = useRef<Map<string, { lat: number; lng: number; heading: number }>>(new Map());
   const target = useRef<Map<string, { lat: number; lng: number; heading: number; failed: boolean; color: string }>>(new Map());
   const fitted = useRef(false);
+  const iconKey = useRef<Map<string, string>>(new Map());
   const [mapReady, setMapReady] = useState(false);
   const [tileNote, setTileNote] = useState('지도 불러오는 중');
   const onPickRef = useRef(onPick);
@@ -64,7 +67,11 @@ export default function SimMap({
         const marker = markers.current.get(id);
         if (marker) {
           marker.setLatLng([lat, lng]);
-          marker.setIcon(droneIcon(goal.color, heading, goal.failed));
+          const key = `${goal.color}|${Math.round(heading)}|${goal.failed ? 1 : 0}`;
+          if (iconKey.current.get(id) !== key) {
+            marker.setIcon(droneIcon(goal.color, heading, goal.failed, id));
+            iconKey.current.set(id, key);
+          }
         }
       }
       frame = window.requestAnimationFrame(tick);
@@ -81,6 +88,7 @@ export default function SimMap({
       layerRef.current = null;
       tilesRef.current = null;
       markers.current.clear();
+      iconKey.current.clear();
       shown.current.clear();
       target.current.clear();
       fitted.current = false;
@@ -134,23 +142,24 @@ export default function SimMap({
       const photo = cell.state === 'photographed' || cell.state === 'reviewing' || cell.state === 'confirmed';
       const confirmed = cell.state === 'confirmed';
       const recheck = cell.state === 'recheck';
+      if (!photo && !recheck) continue;
       L.rectangle([[cell.south, cell.west], [cell.north, cell.east]], {
         stroke: false,
-        fillColor: confirmed ? '#22C55E' : recheck ? '#F97316' : photo ? '#38BDF8' : '#64748B',
-        fillOpacity: confirmed ? 0.45 : photo ? 0.32 : recheck ? 0.4 : 0.12,
+        fillColor: confirmed ? '#34D399' : recheck ? '#FB923C' : '#7DD3FC',
+        fillOpacity: confirmed ? 0.38 : recheck ? 0.32 : 0.28,
         interactive: false,
       }).addTo(layer);
     }
     snap.partitions.forEach((part, index) => {
       const ring = part.path.map((point) => [point.lat, point.lng] as [number, number]);
       ring.forEach((point) => bounds.extend(point));
-      L.polygon(ring, { color: colorOf(index), weight: 2, fill: false }).addTo(layer);
+      L.polygon(ring, { color: colorOf(index), weight: 1.25, opacity: 0.9, fill: false }).addTo(layer);
     });
-    L.circleMarker([home.lat, home.lng], { radius: 6, color: '#F8FAFC', fillColor: '#0F172A', fillOpacity: 1, weight: 2 })
+    L.circleMarker([home.lat, home.lng], { radius: 5, color: '#F8FAFC', fillColor: '#0F172A', fillOpacity: 1, weight: 1.5 })
       .bindTooltip('가상 이륙 지점')
       .addTo(layer);
     if (faultAt) {
-      L.circleMarker([faultAt.lat, faultAt.lng], { radius: 9, color: '#FECACA', fillColor: '#EF4444', fillOpacity: 0.9, weight: 2 })
+      L.circleMarker([faultAt.lat, faultAt.lng], { radius: 8, color: '#FECACA', fillColor: '#EF4444', fillOpacity: 0.92, weight: 1.5 })
         .bindTooltip('장애 위치')
         .addTo(layer);
     }
@@ -160,9 +169,9 @@ export default function SimMap({
     snap.drones.forEach((drone, index) => {
       live.add(drone.id);
       const planned = drone.path.map((point) => [point.lat, point.lng] as [number, number]);
-      if (planned.length > 1) L.polyline(planned, { color: colorOf(index), weight: 1, opacity: 0.45, dashArray: '4 6' }).addTo(layer);
+      if (planned.length > 1) L.polyline(planned, { color: colorOf(index), weight: 1, opacity: 0.35 }).addTo(layer);
       const trail = drone.trail.map((point) => [point.lat, point.lng] as [number, number]);
-      if (trail.length > 1) L.polyline(trail, { color: colorOf(index), weight: 2, opacity: 0.9 }).addTo(layer);
+      if (trail.length > 1) L.polyline(trail, { color: colorOf(index), weight: 2, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(layer);
       if (drone.flying && drone.alt > 8) {
         const foot = footprintMeters(drone.alt, DEFAULT_CAMERA);
         const dLat = (foot.height / 2) / 111_320;
@@ -170,19 +179,21 @@ export default function SimMap({
         L.rectangle([[drone.lat - dLat, drone.lng - dLng], [drone.lat + dLat, drone.lng + dLng]], {
           color: colorOf(index),
           weight: 1,
-          fillOpacity: 0.08,
+          opacity: 0.7,
+          fillOpacity: 0.06,
           interactive: false,
         }).addTo(layer);
       }
+      const failed = drone.lost || drone.fault || drone.battery <= 15;
       target.current.set(drone.id, {
         lat: drone.lat,
         lng: drone.lng,
         heading: drone.heading,
-        failed: drone.lost || drone.fault || drone.battery <= 15,
+        failed,
         color: colorOf(index),
       });
       if (!markers.current.has(drone.id)) {
-        const marker = L.marker([drone.lat, drone.lng], { icon: droneIcon(colorOf(index), drone.heading, drone.lost || drone.fault), keyboard: false });
+        const marker = L.marker([drone.lat, drone.lng], { icon: droneIcon(colorOf(index), drone.heading, failed, drone.callsign), keyboard: false });
         marker.addTo(map);
         markers.current.set(drone.id, marker);
         shown.current.set(drone.id, { lat: drone.lat, lng: drone.lng, heading: drone.heading });
@@ -197,7 +208,7 @@ export default function SimMap({
       }
     }
     if (!fitted.current && bounds.isValid()) {
-      map.fitBounds(bounds.pad(0.18));
+      map.flyToBounds(bounds.pad(0.16), { duration: 0.7, easeLinearity: 0.2 });
       fitted.current = true;
     }
   }, [snap, faultAt, home.lat, home.lng, mapReady]);

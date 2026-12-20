@@ -131,7 +131,7 @@ export default function App() {
   else if (route.name === 'evidence') screen = <EvidencePage />;
   else if (route.name === 'logs') screen = <LogsPage />;
   else if (route.name === 'settings') screen = <SettingsPage />;
-  else if (route.name === 'ops') screen = <main className="workspace"><p>최근 임무를 찾는 중입니다. 없으면 작업공간에서 임무를 여세요.</p></main>;
+  else if (route.name === 'ops') screen = <main className="workspace"><p>최근 임무를 찾는 중입니다. 없으면 작업공간에서 임무를 여세요.</p><p><a href="#/workspace">작업공간으로 이동</a></p></main>;
   else if (route.name === 'name') screen = <NamePage code={route.code} onBack={() => go('/join')} onJoined={() => go(`/m/${route.code}`)} />;
   else if (route.name === 'share') screen = <SharePage code={route.code} onHome={() => go('/')} onMap={() => go(`/m/${route.code}`)} />;
   else if (route.name === 'mission') screen = <MissionScreen code={route.code} selfId={me} onBack={() => go(`/s/${route.code}`)} />;

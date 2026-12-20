@@ -79,8 +79,10 @@ export default function ComparePage() {
         <h1>알고리즘 비교</h1>
         <p>왼쪽은 최근접, 오른쪽은 가중치입니다. 시드, 배터리, 바람, 강수, 장애 시각이 같습니다. 두 지도는 같은 간격으로 실제 엔진을 진행합니다. 성공은 촬영 99.9% 이상이고 제한 시간을 넘기지 않은 경우만입니다.</p>
         <label>시드 <input value={seed} onChange={(event) => setSeed(Number(event.target.value) || 0)} /></label>
-        <button type="button" onClick={() => { prepare(); setRunning(true); }}>동시에 시작</button>
-        <button type="button" onClick={() => setRunning(false)}>일시정지</button>
+        <div className="sim-controls">
+          <button type="button" onClick={() => { prepare(); setRunning(true); }}>동시에 시작</button>
+          <button type="button" onClick={() => setRunning(false)}>일시정지</button>
+        </div>
         <div className="compare-split">
           {panel('최근접', left, 'nearest', compute.left)}
           {panel('가중치', right, 'weighted', compute.right)}

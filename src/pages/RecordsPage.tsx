@@ -92,7 +92,7 @@ export default function RecordsPage() {
         <p>경로와 이벤트는 이 브라우저 IndexedDB에 저장됩니다. 성공 기준은 촬영 99.9% 이상입니다.</p>
         <button type="button" className="btn-line" onClick={() => download('teams-records.json', JSON.stringify(rows, null, 2), 'application/json')}>JSON</button>
         <button type="button" className="btn-line" onClick={() => download('teams-records.csv', ['at,scenario,drones,photo,time,success', ...rows.map((row) => `${row.at},${row.scenario},${row.drones},${row.photo},${row.time},${row.success}`)].join('\n'), 'text/csv')}>CSV</button>
-        <button type="button" className="btn-line" onClick={() => {
+        <button type="button" className="btn-line" disabled={rows.length === 0} onClick={() => {
           const row = active ?? rows[0];
           if (!row) return;
           const host = document.querySelector('.sim-map') as HTMLElement | null;

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+
+maplibregl.setWorkerUrl(maplibreWorker);
 import type { SimSnapshot } from '../sim/engine';
 
 export default function Sim3D({
@@ -115,6 +118,7 @@ export default function Sim3D({
         const el = document.createElement('div');
         el.className = 'drone3d';
         el.innerHTML = `<i></i><b>${drone.callsign}</b>`;
+        el.style.setProperty('--drone', drone.lost || drone.fault ? '#EF4444' : '#7DD3FC');
         marker = new maplibregl.Marker({ element: el }).setLngLat([drone.lng, drone.lat]).addTo(map);
         markers.current.set(drone.id, marker);
       } else {
@@ -123,8 +127,10 @@ export default function Sim3D({
       const blade = marker.getElement().querySelector('i');
       if (blade) blade.style.transform = `rotate(${drone.heading}deg)`;
       marker.getElement().style.opacity = drone.lost || drone.fault ? '0.45' : '1';
+      marker.getElement().style.setProperty('--drone', drone.lost || drone.fault ? '#EF4444' : '#7DD3FC');
       marker.getElement().style.filter = drone.lost || drone.fault ? 'hue-rotate(-40deg)' : 'none';
-      marker.setOffset([0, -Math.min(28, drone.alt * 0.4)]);
+      const slot = snap.drones.findIndex((item) => item.id === drone.id);
+      marker.setOffset([(slot - 1) * 22, -Math.min(28, drone.alt * 0.4)]);
     });
     const features = snap.drones.filter((drone) => drone.flying && drone.alt > 8).map((drone) => {
       const d = 0.00018;
@@ -158,7 +164,7 @@ export default function Sim3D({
         zoom: fpv ? 17.2 : 15.6,
         pitch: fpv ? 78 : 62,
         bearing: fpv ? target.heading : map.getBearing(),
-        duration: 280,
+        duration: 700,
       });
     }
   }, [snap, followId, fpv]);
