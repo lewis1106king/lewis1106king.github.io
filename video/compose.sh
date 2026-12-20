@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 FRAMES="$ROOT/out/frames"
-AUDIO=/tmp/teams-audio
+AUDIO="$ROOT/audio"
 FONT="$ROOT/fonts/Pretendard-Regular.otf"
 OUT="$ROOT/out"
 mkdir -p "$OUT" "$AUDIO"
