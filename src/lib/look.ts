@@ -12,8 +12,8 @@ export type Look = {
 };
 
 export const defaultLook: Look = {
-  night: false,
-  accent: '#1d4ed8',
+  night: true,
+  accent: '#3B82F6',
   radius: 10,
   type: 16,
   search: true,
@@ -34,7 +34,7 @@ export function sanitizeLook(value: unknown): Look {
   const battery = typeof raw.battery === 'number' ? Math.min(50, Math.max(5, Math.round(raw.battery))) : defaultLook.battery;
   const grid = grids.includes(Number(raw.grid)) ? Number(raw.grid) : defaultLook.grid;
   return {
-    night: Boolean(raw.night),
+    night: raw.night === undefined ? defaultLook.night : Boolean(raw.night),
     accent,
     radius,
     type,

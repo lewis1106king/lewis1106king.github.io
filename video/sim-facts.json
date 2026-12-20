@@ -1,0 +1,41 @@
+{
+  "note": "Values exported from SearchSim with the presentation demo config. Not invented.",
+  "seed": 20261219,
+  "droneCount": 3,
+  "failAtS": 150,
+  "failKind": "lost",
+  "failDroneIndex": 0,
+  "policy": "weighted",
+  "detectAt": 154,
+  "reassignAt": 154,
+  "recoverAt": 159.5,
+  "winner": "D02",
+  "ranking": [
+    {
+      "droneId": "D02",
+      "distanceM": 241.3802720113225,
+      "etaS": 30.17253400141531,
+      "battery": 83.75934830400392,
+      "link": 0.9346939149033278,
+      "score": 0.3512920060515771
+    },
+    {
+      "droneId": "D03",
+      "distanceM": 419.04178681995273,
+      "etaS": 52.38022335249409,
+      "battery": 81.77480740318038,
+      "link": 0.9134355867747217,
+      "score": 0.47350433292203203
+    }
+  ],
+  "teamS": {
+    "photo": 1,
+    "timeS": 641.5,
+    "unfinished": 0
+  },
+  "noReassign": {
+    "photo": 0.8154761904761905,
+    "timeS": 365,
+    "unfinished": 31
+  }
+}

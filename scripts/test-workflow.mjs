@@ -17,6 +17,10 @@ execFileSync(pnpm, [
   'src/drone/survey.ts', 'src/drone/survey.test.ts',
   'src/drone/mavlink-frame.ts', 'src/drone/mavlink-frame.test.ts',
   'src/drone/lawn.ts', 'src/drone/mission-plan.ts', 'src/drone/mission-plan.test.ts',
+  'src/algo/rng.ts', 'src/algo/geo.ts', 'src/algo/camera.ts', 'src/algo/lawnmower.ts',
+  'src/algo/partition.ts', 'src/algo/coverage.ts', 'src/algo/energy.ts', 'src/algo/assign.ts',
+  'src/algo/safety.ts', 'src/algo/alert-log.ts', 'src/algo/algo.test.ts',
+  'src/sim/engine.ts', 'src/sim/metrics.ts', 'src/sim/benchmark.ts', 'src/sim/sim.test.ts',
   '--rootDir', 'src', '--outDir', output, '--module', 'esnext', '--moduleResolution', 'bundler',
   '--target', 'ES2022', '--skipLibCheck', '--strict',
 ], { cwd: resolve('.'), stdio: 'inherit', shell: process.platform === 'win32' });
@@ -45,3 +49,5 @@ execFileSync(process.execPath, [join(output, 'map', 'geo.test.js')], { stdio: 'i
 execFileSync(process.execPath, [join(output, 'drone', 'survey.test.js')], { stdio: 'inherit' });
 execFileSync(process.execPath, [join(output, 'drone', 'mavlink-frame.test.js')], { stdio: 'inherit' });
 execFileSync(process.execPath, [join(output, 'drone', 'mission-plan.test.js')], { stdio: 'inherit' });
+execFileSync(process.execPath, [join(output, 'algo', 'algo.test.js')], { stdio: 'inherit' });
+execFileSync(process.execPath, [join(output, 'sim', 'sim.test.js')], { stdio: 'inherit' });

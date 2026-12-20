@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { isValidPath, movedMeters, taskLabel, type LatLng } from '../domain/rules';
 import { reportHtml } from '../domain/report';
-import { briefingText, zoneCover } from '../domain/brief';
+import { briefingText, zoneCoverFov } from '../domain/brief';
+import { collectAlerts } from '../algo/safety';
+import { reconcileAlerts, type AlertRecord } from '../algo/alert-log';
+import OpsWorkspace from '../ops/OpsWorkspace';
+import { ringAreaM2 } from '../algo/geo';
+import { explainAssign } from '../sync/handover';
+import { exportMissionCsv, exportMissionGeoJson, exportMissionJson } from '../export/mission-export';
+import { loadLook, saveLook } from '../lib/look-store';
 import { searchPlaces, type PlaceHit } from '../lib/geocode';
 import { rectPath, ringArea, ringMeters } from '../map/geo';
 import LookDialog, { useLook } from '../components/LookDialog';
@@ -19,6 +26,14 @@ import type { Fix } from '../sync/edit';
 import { openRoom } from '../sync/room';
 
 type Tool = 'zone' | 'draw' | 'rect' | 'measure' | 'mark' | 'edit' | 'seen';
+
+function phaseLabel(phase: string): string {
+  if (phase === 'live') return '연결 정상';
+  if (phase === 'delayed') return '통신 지연';
+  if (phase === 'reconnecting') return '재접속';
+  if (phase === 'offline') return '연결 끊김';
+  return '연결 시도';
+}
 
 function seenLabel(iso: string): string {
   const seconds = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
@@ -38,6 +53,8 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
   const [tool, setTool] = useState<Tool>('zone');
   const [mark, setMark] = useState<PointKind>('person');
   const [vertex, setVertex] = useState<number | null>(null);
+  const [vertexUndo, setVertexUndo] = useState<Array<{ zoneId: string; path: LatLng[] }>>([]);
+  const [alertLog, setAlertLog] = useState<AlertRecord[]>([]);
   const [base, setBase] = useState<'map' | 'sat'>('map');
   const [focus, setFocus] = useState<{ lat: number; lng: number; zoom: number; key: number } | null>(null);
   const [locateKey, setLocateKey] = useState(0);
@@ -123,12 +140,13 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
       const target = activePoint(current, selfId);
       if (!target) return;
       if (mine.lat === null || mine.lng === null) {
-        api.applyCraft({ lat: target.lat - 90 / 111_320, lng: target.lng, alt: 30, heading: 0, speed: 0, battery: 76 });
+        api.applyCraft({ lat: target.lat - 90 / 111_320, lng: target.lng, alt: 30, heading: 0, speed: 0, battery: mine.battery ?? 90 });
         return;
       }
       if (target.step !== 'enroute') return;
       const step = flyToward({ lat: mine.lat, lng: mine.lng }, target);
-      api.applyCraft({ lat: step.lat, lng: step.lng, alt: step.done ? 18 : 32, heading: step.heading, speed: step.speed, battery: mine.battery ?? 76 });
+      const drain = Math.max(0, (mine.battery ?? 90) - (step.done ? 0.02 : 0.04));
+      api.applyCraft({ lat: step.lat, lng: step.lng, alt: step.done ? 18 : 32, heading: step.heading, speed: step.speed, battery: drain });
     }, 250);
     return () => window.clearInterval(timer);
   }, [link, selfId]);
@@ -144,7 +162,11 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
     if (!target || target.step !== 'arrived' || shotRef.current === target.id) return;
     shotRef.current = target.id;
     const video = document.querySelector('video.local') as HTMLVideoElement | null;
-    void (video && video.videoWidth > 0 ? frameBlob(video) : paintShot(target.label, self?.alt ?? 20))
+    if (!video || video.videoWidth <= 0) {
+      missionRef.current.markShot(target.id);
+      return;
+    }
+    void frameBlob(video)
       .then((blob) => missionRef.current.uploadPhoto(target.zoneId || target.id, new File([blob], 'scan.jpg', { type: 'image/jpeg' })))
       .then(() => missionRef.current.markShot(target.id))
       .catch(() => { shotRef.current = ''; });
@@ -209,6 +231,23 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
     }).catch(() => undefined);
   }, [mission.setBattery]);
 
+  useEffect(() => {
+    if (!data) return;
+    const current = collectAlerts(data.members.map((member) => ({
+      id: member.userId,
+      lat: member.lat,
+      lng: member.lng,
+      alt: member.alt ?? null,
+      battery: member.battery,
+      accuracy: member.accuracy,
+      lastHeardMs: Date.parse(member.updatedAt) || 0,
+      lost: member.droneStatus === 'lost',
+      speed: member.speed,
+      flying: member.droneStatus === 'flying',
+    })), { keepIn: null, noFly: [] }, Date.now(), 12_000, look.battery);
+    setAlertLog((previous) => reconcileAlerts(previous, current, Date.now()));
+  }, [data, look.battery]);
+
   if (!data) {
     return (
       <main className="flow">
@@ -236,6 +275,7 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
       return;
     }
     if (tool === 'edit' && zone && vertex !== null) {
+      setVertexUndo((stack) => [...stack, { zoneId: zone.id, path: zone.path }]);
       mission.moveVertex(zone.id, vertex, next);
       setVertex(null);
       return;
@@ -291,7 +331,7 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
 
   return (
     <div
-      className="board"
+      className="board gcs-board mission-ops"
       ref={boardRef}
       data-live={mission.live ? '1' : '0'}
       data-zones={data.zones.length}
@@ -311,11 +351,48 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
       data-legend={look.legend ? '1' : '0'}
       data-telem={look.telem ? '1' : '0'}
     >
-      <header className="float-bar">
+      <OpsWorkspace
+        status={(
+          <>
+            <button className="text-link" type="button" onClick={onBack}>코드</button>
+            <b>{data.mission.title}</b>
+            <span>{data.mission.joinCode}</span>
+            <span>경과 {Math.max(0, Math.round((Date.now() - Date.parse(data.mission.createdAt)) / 1000))}s</span>
+            <span>{link === 'sim' ? '시뮬레이션' : link === 'mavlink' ? '실제 기체 링크' : '폰 위치'}</span>
+            <span>기체 {data.members.length}</span>
+            <span>경고 {alertLog.filter((item) => item.status === 'active').length}</span>
+            <span>{phaseLabel(mission.phase)}</span>
+          </>
+        )}
+        left={(
+          <div className="ops-pane">
+            <h2>기체</h2>
+            {data.members.map((member) => (
+              <button key={member.userId} type="button" className="fleet-card" onClick={() => { setMemberId(member.userId); setPointId(null); }}>
+                <b>{member.callsign}</b>
+                <span>{member.droneStatus === 'lost' ? '통신 두절' : member.droneStatus === 'flying' ? '비행' : '대기'}</span>
+                <span>배터리 {member.battery == null ? '— 수신 없음' : `${member.battery}%`}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        map={(
+          <>
+      <header className="float-bar gcs-top">
         <button className="text-link" type="button" onClick={onBack}>코드</button>
-        <b>{data.mission.joinCode}</b>
-        <span className="net">{mission.live ? '연결' : '이 기기'}</span>
-        <span className={mission.live ? 'dot on' : 'dot'} aria-label={mission.live ? '연결됨' : '연결 중'} />
+        <b>{data.mission.title} · {data.mission.joinCode}</b>
+        <span>경과 {Math.max(0, Math.round((Date.now() - Date.parse(data.mission.createdAt)) / 1000))}s</span>
+        <span>기체 {data.members.length}</span>
+        <span>경고 {data.notices.length}</span>
+        <span className={`mode-pill ${link === 'sim' ? 'sim' : link === 'mavlink' ? 'hw' : 'phone'}`}>
+          {link === 'sim' ? '시뮬레이션' : link === 'mavlink' ? '실제 기체 링크' : '폰 위치'}
+        </span>
+        <span className="net">{phaseLabel(mission.phase)}{mission.lastRxAt ? ` · ${seenLabel(new Date(mission.lastRxAt).toISOString())}` : ''}</span>
+        <span className={mission.live ? 'dot on' : 'dot'} aria-hidden="true" />
+        <button className="text-link" type="button" onClick={() => {
+          const look = loadLook();
+          saveLook({ ...look, night: !look.night });
+        }}>{look.night ? '밝은 화면' : '어두운 화면'}</button>
         <button className="text-link" type="button" onClick={() => setLookOpen(true)}>화면</button>
       </header>
       <PlaceBar onJump={(hit) => setFocus({ ...hit, zoom: 16, key: Date.now() })} onLocate={() => setLocateKey((value) => value + 1)} />
@@ -329,6 +406,8 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         locateKey={locateKey}
         selfId={selfId}
         selectedZoneId={zone?.id ?? null}
+        selectedMemberId={memberId}
+        alertMemberIds={data.members.filter((member) => member.droneStatus === 'lost').map((member) => member.userId)}
         draft={draft}
         base={base}
         heading={self?.heading}
@@ -343,9 +422,26 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         onSelectMember={(id) => { setMemberId(id); setPointId(null); setTool('zone'); }}
         onSelectPoint={(id) => { setPointId(id); setMemberId(null); }}
         onVertex={(index) => { setVertex(index); setTool('edit'); }}
+        onUndoVertex={() => {
+          const last = vertexUndo.at(-1);
+          if (!last) return;
+          mission.restoreZonePath(last.zoneId, last.path);
+          setVertexUndo((stack) => stack.slice(0, -1));
+        }}
+        canUndoVertex={vertexUndo.length > 0}
+        compare={(() => {
+          const latest = [...data.handovers].reverse().find((item) => item.status === 'approved' && item.toUser);
+          if (!latest) return null;
+          const before = (data.waypoints ?? []).filter((point) => point.assigneeId === latest.fromUser);
+          const after = (data.waypoints ?? []).filter((point) => point.assigneeId === latest.toUser);
+          return { before, after, label: data.zones.find((zoneItem) => zoneItem.id === latest.zoneId)?.label ?? '재배정' };
+        })()}
         onBase={setBase}
         onFullscreen={fullscreen}
       />
+          </>
+        )}
+        right={(
       <motion.section className="sheet" initial={{ y: 36, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 280, damping: 30 }}>
         <span className="grab" aria-hidden="true" />
         {link === 'mavlink' && look.telem ? (
@@ -414,6 +510,7 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
           </ol>
         ) : null}
         {notice && tool === 'zone' && !drone ? <p className="toast" role="status">{notice.message}</p> : null}
+        <p className="sub">공개 MQTT 중계는 인증·암호화된 작전망이 아닙니다. 권한은 이 브라우저에서만 구분되며 서버 RBAC가 아닙니다.</p>
         {camError ? <p className="error" role="alert">{camError}</p> : null}
         {mission.error ? <p className="error" role="alert">{mission.error}</p> : null}
         {tool === 'draw' || tool === 'rect' || tool === 'edit' ? (
@@ -466,11 +563,17 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         ) : zone ? (
           <>
             <h2>{zone.label}</h2>
-            <p className="sub">{owner?.callsign ?? '대기'} · {taskLabel[zone.taskStatus]} · {(() => {
-              const cover = zoneCover(zone.path, data.members.flatMap((member) => member.trail), look.grid);
-              if (!cover.total || cover.seen === 0) return '미수색';
-              return `수색 ${Math.round((cover.seen / cover.total) * 100)}%`;
+            <p className="sub">{owner?.callsign ?? '대기'} · {taskLabel[zone.taskStatus]} · 면적 {Math.round(ringAreaM2(zone.path)).toLocaleString('ko-KR')}㎡</p>
+            <p className="sub">{(() => {
+              const cover = zoneCoverFov(zone.path, data.members.flatMap((member) => member.trail.map((point) => ({ ...point, alt: member.alt, id: member.userId }))));
+              const wp = (data.waypoints ?? []).filter((item) => item.zoneId === zone.id);
+              const flight = wp.length ? wp.filter((item) => item.step === 'confirmed').length / wp.length : 0;
+              if (!cover.total) return '격자 없음';
+              return `비행 ${Math.round(flight * 100)}% · 촬영 ${Math.round((cover.photographed / cover.total) * 100)}% · 확인 ${zone.observationStatus === 'confirmed' ? 100 : 0}%`;
             })()}</p>
+            {zone.assigneeId && data.handovers.some((item) => item.zoneId === zone.id && item.status === 'approved') ? explainAssign(data, zone, '', Date.now()).slice(0, 3).map((row) => (
+              <p key={row.droneId} className="sub">{data.members.find((member) => member.userId === row.droneId)?.callsign ?? row.droneId}: {row.blocked ?? row.reasons.join(', ')}</p>
+            )) : null}
             <div className="pair">
               {zone.taskStatus === 'completed' ? <p className="done">완료</p> : <Press onClick={() => mission.completeZone(zone.id)}>완료</Press>}
               <label className="press press-quiet file">
@@ -501,6 +604,9 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
             <button className="text-link" type="button" onClick={() => {
               void navigator.clipboard.writeText(briefingText(data, look.grid)).then(() => setCopied(true));
             }}>{copied ? '복사했어요' : '상황 복사'}</button>
+            <button className="text-link" type="button" onClick={() => exportMissionJson(data)}>JSON</button>
+            <button className="text-link" type="button" onClick={() => exportMissionCsv(data)}>CSV</button>
+            <button className="text-link" type="button" onClick={() => exportMissionGeoJson(data)}>GeoJSON</button>
             <button className="text-link" type="button" onClick={() => {
               const html = reportHtml({
                 title: data.mission.title,
@@ -526,6 +632,26 @@ export default function MissionScreen({ code, selfId, onBack }: { code: string; 
         ) : null}
         </div>
       </motion.section>
+        )}
+        bottom={(
+          <div className="ops-pane">
+            <b>이벤트</b>
+            <ol className="event-list">
+              {data.events.slice(0, 8).map((event) => <li key={event.id}>{event.createdAt} · {event.message}</li>)}
+            </ol>
+            {data.events.length === 0 ? <p className="muted">이벤트 없음</p> : null}
+          </div>
+        )}
+        drawer={(
+          <div className="ops-pane">
+            <b>진행 중 경고</b>
+            {alertLog.filter((item) => item.status === 'active').map((alert) => <p key={alert.id} className="telem-warn">{alert.level} · {alert.message}</p>)}
+            {alertLog.every((item) => item.status !== 'active') ? <p className="muted">진행 중 경고 없음</p> : null}
+            <b>해결된 경고</b>
+            {alertLog.filter((item) => item.status === 'resolved').slice(0, 8).map((alert) => <p key={`${alert.id}-resolved`}>{alert.message}</p>)}
+          </div>
+        )}
+      />
       {lookOpen ? <LookDialog onClose={() => setLookOpen(false)} /> : null}
       {armOpen ? (
         <ArmDialog
@@ -656,23 +782,6 @@ function PlaceBar({ onJump, onLocate }: { onJump: (hit: PlaceHit) => void; onLoc
       ) : null}
     </form>
   );
-}
-
-function paintShot(label: string, alt: number): Promise<Blob> {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 360;
-  const context = canvas.getContext('2d');
-  if (!context) return Promise.reject(new Error('촬영을 저장하지 못했습니다.'));
-  context.fillStyle = '#8eb8ea';
-  context.fillRect(0, 0, 640, 190);
-  context.fillStyle = '#d5e2b8';
-  context.fillRect(0, 190, 640, 170);
-  context.fillStyle = '#ffffff';
-  context.font = '700 32px Pretendard, sans-serif';
-  context.fillText(label, 28, 64);
-  context.fillText(`고도 ${Math.round(alt)}m`, 28, 112);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('촬영을 저장하지 못했습니다.')), 'image/jpeg', 0.8));
 }
 
 function PovCard({

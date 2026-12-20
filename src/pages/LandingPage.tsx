@@ -9,7 +9,7 @@ const rise = {
   show: { opacity: 1, y: 0 },
 };
 
-export default function LandingPage({ onStart, onJoin }: { onStart: () => void; onJoin: () => void }) {
+export default function LandingPage({ onStart, onJoin, onLab, onBench }: { onStart: () => void; onJoin: () => void; onLab: () => void; onBench: () => void }) {
   const [lookOpen, setLookOpen] = useState(false);
   return (
     <div className="site">
@@ -21,11 +21,13 @@ export default function LandingPage({ onStart, onJoin }: { onStart: () => void; 
         <section className="hero">
           <motion.div initial="hidden" animate="show" variants={rise} transition={{ type: 'spring', stiffness: 80, damping: 18 }}>
             <p className="eyebrow">팀 S?</p>
-            <h1>한 번 누르면<br />수색이 시작됩니다.</h1>
-            <p className="sub">끊기면 가장 가까운 드론이 이어받습니다.</p>
+            <h1>다중 드론 수색을<br />한 화면에서 관제합니다.</h1>
+            <p className="sub">시뮬레이션과 실제 기체 링크를 구분합니다. 끊기면 거리·배터리·복귀 가능성을 보고 재배정합니다.</p>
             <div className="desktop-cta">
               <Press onClick={onStart}>새 수색 시작</Press>
               <button className="text-link" type="button" onClick={onJoin}>코드가 있어요</button>
+              <button className="text-link" type="button" onClick={onLab}>시뮬레이터</button>
+              <button className="text-link" type="button" onClick={onBench}>측정 결과</button>
             </div>
           </motion.div>
           <motion.div
@@ -46,9 +48,9 @@ export default function LandingPage({ onStart, onJoin }: { onStart: () => void; 
         >
           <div className="trio">
             {[
-              ['구역', '지도에 긋고, 지나간 자취로 수색 비율을 봅니다.'],
-              ['기체', 'USB나 열린 주소로 붙입니다. 시동은 조종사에게 있습니다.'],
-              ['인계', '끊기면 가장 가까운 드론이 남은 구역을 이어받습니다.'],
+              ['구역', '다각형을 나누고, 화각·고도·중첩으로 경로와 촬영 격자를 만듭니다.'],
+              ['기체', 'USB나 MAVLink 주소로 읽습니다. 시동은 조종사 확인 뒤에만 보냅니다.'],
+              ['인계', '두절·배터리 부족 시 미완료 격자를 가용 기체에 재배정합니다.'],
             ].map(([title, body]) => (
               <motion.article key={title} variants={rise} transition={{ type: 'spring', stiffness: 90, damping: 18 }}>
                 <b>{title}</b>
@@ -62,6 +64,7 @@ export default function LandingPage({ onStart, onJoin }: { onStart: () => void; 
       <div className="dock">
         <Press onClick={onStart}>새 수색 시작</Press>
         <button className="text-link" type="button" onClick={onJoin}>코드가 있어요</button>
+        <button className="text-link" type="button" onClick={onLab}>시뮬레이터</button>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { defaultLook, type Look } from '../lib/look';
 import { applyLook, loadLook, saveLook } from '../lib/look-store';
 
-const accents = ['#1d4ed8', '#0f766e', '#9a3412', '#7c3aed', '#be123c'];
+const accents = ['#8a4b2f', '#2f5d50', '#3d4f63', '#7a3e2e', '#5c4a32'];
 
 export function useLook(): Look {
   const [look, setLook] = useState<Look>(defaultLook);
@@ -10,7 +10,9 @@ export function useLook(): Look {
     const sync = () => {
       const next = loadLook();
       setLook(next);
-      applyLook(next);
+      const hash = window.location.hash.replace(/^#/, '') || '/';
+      const publicPage = hash === '/' || hash.startsWith('/tech') || hash.startsWith('/guide') || (hash.startsWith('/lab') && !hash.startsWith('/lab-pro')) || hash.startsWith('/bench') || hash.startsWith('/control') || hash.startsWith('/compare') || hash.startsWith('/business') || hash.startsWith('/records') || hash.startsWith('/present') || hash.startsWith('/compare');
+      if (!publicPage) applyLook(next);
     };
     sync();
     window.addEventListener('suseak-look', sync);

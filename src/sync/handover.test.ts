@@ -48,7 +48,7 @@ function board(zones: Zone[], extra = member('near', '가까운', 37.5, 127)): M
 }
 
 const moved = dropDrone(board([zone('z', 'down', 37.5, 127, '메모')]), 'down', 'lost', now);
-if (moved.zones[0]?.assigneeId !== 'near') fail('가장 가까운 드론이 이어받아야 합니다.');
+if (moved.zones[0]?.assigneeId !== 'near') fail('가중치 배정에서도 가깝고 가용한 드론이 이어받아야 합니다.');
 if (moved.zones[0]?.memo !== '메모') fail('메모는 그대로여야 합니다.');
 if (moved.photos[0]?.url !== 'data:image/jpeg;base64,abc') fail('사진은 그대로여야 합니다.');
 if (moved.handovers[0]?.status !== 'approved' || moved.handovers[0]?.approvalReason !== '자동') fail('인계는 자동 완료여야 합니다.');
@@ -64,7 +64,9 @@ busy.zones.push(
 );
 if (busy.zones.filter((item) => item.assigneeId === 'near').length !== ZONE_CAP) fail('용량 준비');
 const spilled = dropDrone(busy, 'down', 'lost', now);
-if (spilled.zones.find((item) => item.id === 'z')?.assigneeId !== 'far') fail('가득 찬 드론 대신 다음 드론이 받아야 합니다.');
+if (spilled.zones.find((item) => item.id === 'z')?.assigneeId === 'near') fail('용량이 찬 드론에게 다시 주면 안 됩니다.');
+if (spilled.zones.find((item) => item.id === 'z')?.assigneeId === 'far') fail('복귀 불가능한 원거리 기체에 배정하면 안 됩니다.');
+if (spilled.zones.find((item) => item.id === 'z')?.assigneeId !== 'down') fail('안전 후보가 없으면 기존 담당을 유지합니다.');
 
 const drained = board([zone('z', 'down', 37.5, 127)]);
 const low = dropDrone(drained, 'down', 'battery', now);

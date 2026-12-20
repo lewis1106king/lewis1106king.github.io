@@ -7,17 +7,22 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "test": "node scripts/test-workflow.mjs",
+    "bench": "node scripts/benchmark.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:v2": "tsc --noEmit && VITE_BASE=/v2/ vite build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
     "framer-motion": "^14.14.0",
+    "html2canvas": "^1.4.1",
     "leaflet": "^1.9.4",
     "lucide-react": "latest",
+    "maplibre-gl": "^6.23.0",
     "qrcode": "^1.5.4",
     "react": "latest",
     "react-dom": "latest",
+    "three": "^0.187.0",
     "vite": "latest",
     "ws": "8.18.3"
   },
@@ -27,6 +32,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "latest",
     "@types/react-dom": "latest",
+    "@types/three": "^0.187.0",
     "tailwindcss": "4.3.3",
     "typescript": "latest"
   }

@@ -1,3 +1,7 @@
+import { assignTask, type AssignDrone, type AssignPolicy, type ScoreBreakdown } from '../algo/assign';
+import { airframeOf } from '../algo/energy';
+import { coveragePath } from '../algo/lawnmower';
+import { DEFAULT_CAMERA } from '../algo/camera';
 import { movedMeters, type LatLng } from '../domain/rules';
 import type { Member, MissionData, Zone } from '../mission/types';
 
@@ -35,24 +39,60 @@ function load(data: MissionData, userId: string): number {
   return data.zones.filter((zone) => zone.assigneeId === userId && zone.taskStatus !== 'completed').length;
 }
 
-function pick(data: MissionData, zone: Zone, fromId: string, nowMs: number): Member | null {
+export function memberToAssign(member: Member, nowMs: number): AssignDrone {
+  const stale = nowMs - time(member.updatedAt) > STALE_MS;
+  return {
+    id: member.userId,
+    lat: member.lat,
+    lng: member.lng,
+    battery: member.battery,
+    speedMps: member.speed && member.speed > 0.4 ? member.speed : 8,
+    linkQuality: member.droneStatus === 'lost' || stale ? 0 : 0.85,
+    fault: false,
+    lost: member.droneStatus === 'lost' || stale,
+    missionProgress: 0.2,
+    spec: airframeOf('multicopter'),
+    home: member.lat !== null && member.lng !== null ? { lat: member.lat, lng: member.lng } : null,
+  };
+}
+
+export function explainAssign(data: MissionData, zone: Zone, fromId: string, nowMs: number, policy: AssignPolicy = 'weighted'): ScoreBreakdown[] {
+  const candidates = data.members.filter((member) => member.userId !== fromId && load(data, member.userId) < ZONE_CAP);
+  return assignTask({
+    id: zone.id,
+    path: zone.path,
+    priority: 1,
+    remainingM: coveragePath(zone.path, 40, DEFAULT_CAMERA).lengthM,
+  }, candidates.map((member) => memberToAssign(member, nowMs)), policy).ranking;
+}
+
+function pick(data: MissionData, zone: Zone, fromId: string, nowMs: number, policy: AssignPolicy = 'weighted'): Member | null {
   const origin = center(zone);
   const candidates = data.members.filter((member) => (
     member.userId !== fromId && !downReason(member, nowMs) && load(data, member.userId) < ZONE_CAP
   ));
   if (!candidates.length) return null;
-  return [...candidates].sort((left, right) => {
-    const distance = (member: Member) => (
-      origin && member.lat !== null && member.lng !== null
-        ? movedMeters(origin, { lat: member.lat, lng: member.lng })
-        : Number.POSITIVE_INFINITY
-    );
-    const gap = distance(left) - distance(right);
-    if (gap !== 0) return gap;
-    const work = load(data, left.userId) - load(data, right.userId);
-    if (work !== 0) return work;
-    return left.userId.localeCompare(right.userId);
-  })[0];
+  if (policy === 'nearest') {
+    return [...candidates].sort((left, right) => {
+      const distance = (member: Member) => (
+        origin && member.lat !== null && member.lng !== null
+          ? movedMeters(origin, { lat: member.lat, lng: member.lng })
+          : Number.POSITIVE_INFINITY
+      );
+      const gap = distance(left) - distance(right);
+      if (gap !== 0) return gap;
+      const work = load(data, left.userId) - load(data, right.userId);
+      if (work !== 0) return work;
+      return left.userId.localeCompare(right.userId);
+    })[0];
+  }
+  const ranked = assignTask({
+    id: zone.id,
+    path: zone.path,
+    priority: 1,
+    remainingM: coveragePath(zone.path, 40, DEFAULT_CAMERA).lengthM,
+  }, candidates.map((member) => memberToAssign(member, nowMs)), 'weighted');
+  return candidates.find((member) => member.userId === ranked.droneId) ?? null;
 }
 
 function callsign(data: MissionData, userId: string): string {
@@ -62,10 +102,11 @@ function callsign(data: MissionData, userId: string): string {
 function handZone(data: MissionData, zone: Zone, from: Member, reason: string, nowMs: number): MissionData {
   const id = `auto:${zone.id}:${from.userId}:${cause(from, reason)}`.slice(0, 180);
   if (data.handovers.some((item) => item.id === id)) return data;
-  const target = pick(data, zone, from.userId, nowMs);
+  const target = pick(data, zone, from.userId, nowMs, 'weighted');
   if (!target) return data;
   const stamp = new Date(Math.max(time(zone.updatedAt), time(from.updatedAt)) + 1000).toISOString();
-  const message = `${zone.label}을 ${callsign(data, target.userId)}에게 넘겼습니다. ${reason}`.slice(0, 80);
+  const why = explainAssign(data, zone, from.userId, nowMs, 'weighted').find((item) => item.droneId === target.userId);
+  const message = `${zone.label}을 ${callsign(data, target.userId)}에게 넘겼습니다. ${reason}${why ? ` · ${why.reasons.slice(0, 2).join(', ')}` : ''}`.slice(0, 80);
   return {
     ...data,
     zones: data.zones.map((item) => item.id === zone.id ? {

@@ -13,6 +13,21 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+export async function listMissions(): Promise<MissionData[]> {
+  try {
+    const db = await openDb();
+    const rows = await new Promise<MissionData[]>((resolve, reject) => {
+      const request = db.transaction('missions', 'readonly').objectStore('missions').getAll();
+      request.onsuccess = () => resolve((request.result as MissionData[]) ?? []);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return rows.sort((a, b) => Date.parse(b.mission.createdAt) - Date.parse(a.mission.createdAt));
+  } catch {
+    return [...memory.values()];
+  }
+}
+
 export async function loadMission(code: string): Promise<MissionData | null> {
   const cached = memory.get(code);
   if (cached) return cached;

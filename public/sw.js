@@ -1,14 +1,15 @@
-const CACHE = 'suseak-live-v14';
-const SHELL = ['/', '/index.html', '/icon.svg'];
+const BASE = new URL(self.registration.scope).pathname;
+const CACHE = `suseak-live-v19:${BASE}`;
+const SHELL = [BASE, `${BASE}index.html`, `${BASE}icon.svg`];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const response = await fetch('/index.html', { cache: 'reload' });
+      const response = await fetch(`${BASE}index.html`, { cache: 'reload' });
       const html = await response.clone().text();
-      await cache.put('/index.html', response.clone());
-      await cache.put('/', response.clone());
+      await cache.put(`${BASE}index.html`, response.clone());
+      await cache.put(BASE, response.clone());
       const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((match) => match[1]);
       await Promise.all([...new Set([...SHELL, ...assets])].map(async (path) => {
         try {
@@ -29,7 +30,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key !== CACHE && key.startsWith('suseak-live-')).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -39,6 +40,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith(BASE)) return;
+  // Video playback uses byte-range requests. Caching a 206 response throws and
+  // would replace the media with the offline text fallback.
+  if (request.headers.has('range') || /\.(mp4|m4a|webm)$/i.test(url.pathname)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
@@ -52,7 +57,7 @@ self.addEventListener('fetch', (event) => {
       const cached = await cache.match(request);
       if (cached) return cached;
       if (request.mode === 'navigate') {
-        const home = await cache.match('/') || await cache.match('/index.html');
+        const home = await cache.match(BASE) || await cache.match(`${BASE}index.html`);
         if (home) return home;
       }
       return new Response('오프라인 상태이며 이 주소의 저장된 화면이 없습니다. 네트워크에 연결해 한 번 연 뒤 다시 시도해 주세요.', {
