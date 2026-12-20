@@ -1,5 +1,7 @@
 node_modules
 dist
+video/out
+video/fonts/NotoSansKR-Regular.otf
 *.tsbuildinfo
 .DS_Store
 .env
