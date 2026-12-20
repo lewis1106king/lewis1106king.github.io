@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import PublicShell from '../public/PublicShell';
 import SimMap from '../public/SimMap';
 import { downloadPdfReport } from '../export/pdf-report';
+import html2canvas from 'html2canvas';
 import { listSimRecords, type SimRecord } from '../sync/sim-records';
 import type { SimSnapshot } from '../sim/engine';
 import { defaultConfig } from '../sim/engine';
@@ -94,8 +95,10 @@ export default function RecordsPage() {
         <button type="button" className="btn-line" onClick={() => {
           const row = active ?? rows[0];
           if (!row) return;
-          const map = document.querySelector('.sim-map canvas, .leaflet-container') as HTMLCanvasElement | null;
-          void downloadPdfReport({
+          const host = document.querySelector('.sim-map') as HTMLElement | null;
+          void (async () => {
+            const map = host ? await html2canvas(host, { useCORS: true, logging: false }) : null;
+            await downloadPdfReport({
             title: 'TEAM S 모의 시연 보고서',
             lines: [
               `기록 시각 ${row.at}`,
@@ -107,8 +110,9 @@ export default function RecordsPage() {
               '시뮬 버전: v2-20261220',
               ...row.events.slice(0, 8).map((event) => `${event.t.toFixed(1)}초 ${event.message}`),
             ],
-            mapCanvas: map instanceof HTMLCanvasElement ? map : null,
+            mapCanvas: map,
           });
+          })();
         }}>PDF 보고서</button>
         <table>
           <thead><tr><th>시각</th><th>시나리오</th><th>대수</th><th>촬영</th><th>시간</th><th>결과</th><th>재생</th></tr></thead>

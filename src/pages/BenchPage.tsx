@@ -147,6 +147,10 @@ export default function BenchPage() {
                 URL.revokeObjectURL(url);
               }}>CSV 내려받기</button>
             </p>
+            <svg viewBox="0 0 320 120" width="100%" height="120" role="img" aria-label="대수별 가중치 촬영 완료율 선그래프">
+              <polyline fill="none" stroke="#1d4ed8" strokeWidth="2" points={headline.map((item, index) => `${20 + index * 90},${110 - (item.weighted?.completionMean ?? 0) * 90}`).join(' ')} />
+              {headline.map((item, index) => <text key={item.count} x={20 + index * 90} y="118" fontSize="10">{item.count}대</text>)}
+            </svg>
             <div className="bars" aria-label="촬영 완료율 막대">
               {headline.map((item) => (
                 <p key={`bar-${item.count}`}>드론 {item.count}대 가중치 촬영 {item.weighted ? pct(item.weighted.completionMean) : '—'}
