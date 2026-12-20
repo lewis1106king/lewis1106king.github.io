@@ -67,7 +67,7 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .present-steps li.on { background: #f8fafc; color: #0b1220; font-weight: 800; }
 .present-steps li.done-step { background: #1d4ed8; color: #fff; }
 .present-controls { position: absolute; left: 18px; right: 18px; bottom: 108px; z-index: 810; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border-radius: 16px; background: rgba(7, 11, 20, 0.78); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
-.present-controls.on, .present-stage:hover .present-controls { opacity: 1; pointer-events: auto; }
+.present-controls.on { opacity: 1; pointer-events: auto; }
 .present-controls button, .present-controls a { background: #111c2e; color: #e2e8f0; border: 1px solid #263449; border-radius: 999px; padding: 8px 12px; text-decoration: none; }
 .present-controls label { color: #e2e8f0; display: flex; gap: 8px; align-items: center; }
 .present-offline { position: absolute; left: 18px; bottom: 160px; z-index: 800; color: #e2e8f0; }
