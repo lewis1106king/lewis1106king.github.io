@@ -1,7 +1,7 @@
 export type SimFrame = {
   t: number;
   photo: number;
-  drones: Array<{ id: string; lat: number; lng: number; heading: number; battery: number; lost: boolean }>;
+  drones: Array<{ id: string; lat: number; lng: number; heading: number; battery: number; lost: boolean; alt?: number; fault?: boolean }>;
 };
 
 export type SimRecord = {

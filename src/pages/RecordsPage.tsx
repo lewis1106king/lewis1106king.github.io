@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import PublicShell from '../public/PublicShell';
 import SimMap from '../public/SimMap';
-import { downloadPdfReport } from '../export/pdf-report';
-import html2canvas from 'html2canvas';
 import { listSimRecords, type SimRecord } from '../sync/sim-records';
 import type { SimSnapshot } from '../sim/engine';
 import { defaultConfig } from '../sim/engine';
@@ -18,13 +16,13 @@ function snapshotOf(record: SimRecord, frameIndex: number): SimSnapshot {
       airframe: 'multicopter',
       lat: drone.lat,
       lng: drone.lng,
-      alt: 40,
+      alt: drone.alt ?? 0,
       heading: drone.heading,
       speed: 0,
       battery: drone.battery,
       cruiseMps: 8,
       linkQuality: drone.lost ? 0 : 0.9,
-      fault: false,
+      fault: drone.fault ?? false,
       lost: drone.lost,
       gpsNoiseM: 0,
       commsDelayMs: 0,
@@ -97,6 +95,10 @@ export default function RecordsPage() {
           if (!row) return;
           const host = document.querySelector('.sim-map') as HTMLElement | null;
           void (async () => {
+            const [{ downloadPdfReport }, { default: html2canvas }] = await Promise.all([
+              import('../export/pdf-report'),
+              import('html2canvas'),
+            ]);
             const map = host ? await html2canvas(host, { useCORS: true, logging: false }) : null;
             await downloadPdfReport({
             title: 'TEAM S 모의 시연 보고서',

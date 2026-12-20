@@ -3,6 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { colorOf } from './SimMap';
+import { createDroneLayer, type DronePose } from './droneLayer';
 
 maplibregl.setWorkerUrl(maplibreWorker);
 import type { SimSnapshot } from '../sim/engine';
@@ -23,11 +24,15 @@ export default function Sim3D({
   followId,
   fpv,
   fitArea = false,
+  quality = 'normal',
+  cameraMode = 'overview',
 }: {
   snap: SimSnapshot | null;
   followId: string | null;
   fpv: boolean;
   fitArea?: boolean;
+  quality?: 'low' | 'normal' | 'high';
+  cameraMode?: 'overview' | 'follow' | 'chase' | 'fault' | 'result';
 }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -37,6 +42,8 @@ export default function Sim3D({
   const [label, setLabel] = useState('3D 지형 불러오는 중');
   const [failed, setFailed] = useState(false);
   const fitted = useRef(false);
+  const poses = useRef<DronePose[]>([]);
+  const layerRef = useRef<ReturnType<typeof createDroneLayer> | null>(null);
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
@@ -105,6 +112,10 @@ export default function Sim3D({
       } catch {
         setLabel((current) => `${current} 건물 타일을 불러오지 못해 건물은 표시하지 않습니다. 모의 건물이 아닙니다.`);
       }
+      const layer = createDroneLayer(() => poses.current, quality);
+      layer.setMap(map);
+      layerRef.current = layer;
+      if (!map.getLayer('teams-drones')) map.addLayer(layer);
       map.addSource('footprints', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({
         id: 'footprints',
@@ -190,7 +201,7 @@ export default function Sim3D({
       if (!marker) {
         const el = document.createElement('div');
         el.className = `drone3d${failed ? ' is-failed' : ''}`;
-        el.innerHTML = quadHtml(drone.callsign, failed ? '#EF4444' : color);
+        el.innerHTML = `<b>${drone.callsign}${failed ? ' · 장애' : ''}</b>`;
         marker = new maplibregl.Marker({ element: el }).setLngLat([drone.lng, drone.lat]).addTo(map);
         markers.current.set(drone.id, marker);
         shown.current.set(drone.id, { lat: drone.lat, lng: drone.lng, heading: drone.heading });
@@ -234,17 +245,34 @@ export default function Sim3D({
         fitted.current = true;
       }
     }
+    poses.current = snap.drones.map((drone, index) => ({
+      id: drone.id,
+      lng: drone.lng,
+      lat: drone.lat,
+      alt: drone.alt,
+      heading: drone.heading,
+      color: colorOf(index),
+      failed: drone.lost || drone.fault,
+      selected: drone.id === followId,
+    }));
+    map.triggerRepaint();
     const follow = snap.drones.find((drone) => drone.id === followId) ?? snap.drones[0];
-    if (follow && (followId || fpv)) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = reduce ? 0 : 900;
+    if (cameraMode === 'fault' && follow) {
+      map.easeTo({ center: [follow.lng, follow.lat], zoom: 16.2, pitch: 58, duration });
+    } else if ((cameraMode === 'follow' || cameraMode === 'chase' || fpv) && follow) {
       map.easeTo({
         center: [follow.lng, follow.lat],
-        zoom: fpv ? 17.2 : 15.6,
-        pitch: fpv ? 78 : 62,
-        bearing: fpv ? follow.heading : map.getBearing(),
-        duration: 700,
+        zoom: cameraMode === 'chase' || fpv ? 17 : 16.2,
+        pitch: cameraMode === 'chase' || fpv ? 72 : 60,
+        bearing: cameraMode === 'chase' || fpv ? follow.heading : map.getBearing(),
+        duration,
       });
+    } else if (follow && followId) {
+      map.easeTo({ center: [follow.lng, follow.lat], zoom: 15.6, pitch: 62, duration });
     }
-  }, [snap, followId, fpv, fitArea]);
+  }, [snap, followId, fpv, fitArea, cameraMode]);
 
   return (
     <div className="sim-map-wrap">

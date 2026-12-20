@@ -4,7 +4,7 @@ import SimMap from '../public/SimMap';
 import Sim3D from '../public/Sim3D';
 import { defaultConfig, SearchSim, type SimSnapshot } from '../sim/engine';
 
-const STEPS = ['임무 준비', '출발', '구역 분담', '수색', '장애 발생', '임무 재배정', '결과 분석'];
+const STEPS = ['문제 제기', '드론 이륙', '구역 분할', '협력 수색', '모의 장애', '상태 분석', '자동 재배정', '수색 재개', '최종 결과'];
 
 type PaceMode = 'brief' | 'normal' | 'detail';
 const PACE: Record<PaceMode, { steps: number; ms: number }> = {
@@ -16,10 +16,11 @@ const PACE: Record<PaceMode, { steps: number; ms: number }> = {
 function stepOf(snap: SimSnapshot | null, started: boolean, faultHold: boolean): number {
   if (!snap || !started) return 0;
   const lost = snap.drones.some((drone) => drone.lost || drone.fault);
-  if (snap.done && !faultHold) return 6;
-  if (faultHold && (lost || snap.detectAt !== null)) return 4;
-  if (snap.reassignAt !== null) return 5;
-  if (lost || snap.detectAt !== null) return 4;
+  if (snap.done && !faultHold) return 8;
+  if (snap.reassignAt !== null && snap.recoverAt !== null) return 7;
+  if (snap.reassignAt !== null) return 6;
+  if (snap.detectAt !== null && !faultHold) return 5;
+  if (faultHold || lost || snap.detectAt !== null) return 4;
   if (snap.progress.photo > 0.01) return 3;
   if (snap.drones.some((drone) => drone.partitionId && drone.distanceM > 40)) return 2;
   if (snap.drones.some((drone) => drone.flying || drone.alt > 2)) return 1;
@@ -30,15 +31,14 @@ function captionOf(step: number, snap: SimSnapshot | null): string {
   const lost = snap?.drones.find((drone) => drone.lost || drone.fault);
   const handoff = snap?.lastAssign.at(-1);
   const receiver = handoff?.droneId ? snap?.drones.find((drone) => drone.id === handoff.droneId) : null;
-  if (step === 0) return '수색 지역과 드론 배치를 확인합니다.';
-  if (step === 1) return '가상 드론이 이륙 지점에서 출발합니다.';
-  if (step === 2) return '드론마다 담당 구역이 나뉩니다.';
+  if (step === 0) return '넓은 지역의 수색에는 여러 드론의 협력이 필요합니다.';
+  if (step === 1) return 'TEAM S가 다중 드론 협력 수색을 시작합니다.';
+  if (step === 2) return '드론마다 수색 구역을 배정하여 동시에 임무를 수행합니다.';
   if (step === 3) return '각 드론이 담당 구역을 촬영합니다.';
-  if (step === 4) return `${lost?.callsign ?? '드론'}의 통신이 끊겼습니다.`;
-  if (step === 5) {
-    if (receiver && lost) return `${receiver.callsign}가 ${lost.callsign}의 남은 수색 구역을 이어받습니다.`;
-    return '이어받을 드론을 정하지 못했습니다.';
-  }
+  if (step === 4) return '수색 도중 드론 한 대에 장애가 발생했습니다.';
+  if (step === 5) return '시스템이 정상 드론의 상태를 분석합니다.';
+  if (step === 6) return '남은 수색 구역을 정상 드론에 다시 배정합니다.';
+  if (step === 7) return '협력 수색을 다시 이어갑니다.';
   const photo = Math.round((snap?.progress.photo ?? 0) * 1000) / 10;
   const success = (snap?.progress.photo ?? 0) >= 0.999;
   return success ? `촬영 완료율 ${photo}%. 성공 기준을 충족했습니다.` : `촬영 완료율 ${photo}%. 성공 기준 99.9%에 못 미칩니다.`;
@@ -49,7 +49,8 @@ export default function PresentPage() {
   const [started, setStarted] = useState(false);
   const [running, setRunning] = useState(false);
   const [basemap, setBasemap] = useState<'satellite' | 'streets' | 'local'>('satellite');
-  const [view3d, setView3d] = useState(false);
+  const [view3d, setView3d] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 900);
+  const [quality, setQuality] = useState<'auto' | 'low' | 'normal' | 'high'>('auto');
   const [paceMode, setPaceMode] = useState<PaceMode>('normal');
   const [repeat, setRepeat] = useState(false);
   const [autoCamera, setAutoCamera] = useState(true);
@@ -212,7 +213,14 @@ export default function PresentPage() {
         onMouseLeave={() => { if (running && !touchUi) setControls(false); }}
       >
         {view3d ? (
-          <Sim3D snap={snap} followId={null} fpv={false} fitArea />
+          <Sim3D
+            snap={snap}
+            followId={step === 4 || step === 5 ? lostDrone?.id ?? null : step >= 6 ? receiver : null}
+            fpv={false}
+            fitArea={step < 4 || step === 8}
+            quality={quality === 'auto' ? (window.innerWidth < 900 ? 'low' : 'normal') : quality}
+            cameraMode={step === 4 || step === 5 ? 'fault' : step === 6 ? 'follow' : step === 3 || step === 7 ? 'chase' : step === 8 ? 'result' : 'overview'}
+          />
         ) : (
           <SimMap
             snap={snap}
@@ -223,7 +231,7 @@ export default function PresentPage() {
             camera={step === 4 ? 'fault' : 'area'}
             stage
             padTop={pad.top}
-            padBottom={pad.bottom}
+            padBottom={Math.max(120, pad.bottom - (window.innerHeight <= 500 ? 40 : 0))}
             autoCamera={autoCamera}
             handoffId={step >= 5 ? receiver : null}
             showHandoff={step >= 5}
@@ -248,7 +256,7 @@ export default function PresentPage() {
           ))}
         </ol>
         {!autoCamera ? <button type="button" className="present-return" onClick={() => setAutoCamera(true)}>자동 시점으로 복귀</button> : null}
-        {step === 5 && ranking.length ? (
+        {(step === 5 || step === 6) && ranking.length ? (
           <details className="present-why" open={whyOpen} onToggle={(event) => setWhyOpen(event.currentTarget.open)}>
             <summary>재배정에 쓴 값</summary>
             <ul>
@@ -296,6 +304,14 @@ export default function PresentPage() {
             </button>
             <button type="button" onClick={() => setAutoCamera((value) => !value)}>{autoCamera ? '자동 카메라 켜짐' : '자동 카메라 꺼짐'}</button>
             <button type="button" onClick={() => setView3d((value) => !value)}>{view3d ? '2D 지도' : '3D 보기'}</button>
+            <label>화질
+              <select value={quality} onChange={(event) => setQuality(event.target.value as 'auto' | 'low' | 'normal' | 'high')}>
+                <option value="auto">자동</option>
+                <option value="low">저사양</option>
+                <option value="normal">일반</option>
+                <option value="high">고품질</option>
+              </select>
+            </label>
           </details>
         </div>
         </div>

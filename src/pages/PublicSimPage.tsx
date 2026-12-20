@@ -151,7 +151,7 @@ export default function PublicSimPage() {
       framesRef.current.push({
         t: next.t,
         photo: next.progress.photo,
-        drones: next.drones.map((drone) => ({ id: drone.id, lat: drone.lat, lng: drone.lng, heading: drone.heading, battery: drone.battery, lost: drone.lost })),
+        drones: next.drones.map((drone) => ({ id: drone.id, lat: drone.lat, lng: drone.lng, heading: drone.heading, battery: drone.battery, lost: drone.lost, alt: drone.alt, fault: drone.fault })),
       });
       if (framesRef.current.length > 2400) framesRef.current.shift();
       if (scenario === 'multi' && next.t >= 36 && next.drones[1] && !next.drones[1].lost) sim.inject('lost', next.drones[1].id);
