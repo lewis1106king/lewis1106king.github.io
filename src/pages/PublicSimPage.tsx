@@ -233,8 +233,8 @@ export default function PublicSimPage() {
           {view3d ? <Sim3D snap={snap} followId={selected} fpv={fpv} /> : <SimMap snap={snap} satellite={satellite || scenario === 'mountain' || scenario === 'forest'} home={config.home} faultAt={faultAt} onPick={drawing ? (point) => setDraft((current) => [...current, point]) : undefined} />}
           <aside>
             <p className="sim-message" role="status">{plainMessage(snap)}</p>
-            <p>촬영 {photo}% · 확인 {confirmed}%</p>
-            <p className="fine-dark">촬영은 카메라가 지나간 칸이고, 확인은 사람이 수색을 확인한 칸입니다. 이 시뮬레이터의 확인 값은 촬영 이후 검토 단계를 흉내 낸 값입니다.</p>
+            <p>촬영 완료율 {photo}% · 영상 검토 {confirmed}%</p>
+            <p className="fine-dark">촬영 완료는 카메라가 지나간 칸입니다. 영상 검토는 사람이 화면을 확인하는 단계입니다. 실종자 발견과는 다른 값입니다.</p>
             <div className="sim-controls">
               <button type="button" onClick={() => setRunning(true)}>시작</button>
               <button type="button" onClick={() => setRunning(false)}>일시정지</button>
@@ -295,7 +295,7 @@ export default function PublicSimPage() {
                 </div>
                 <button type="button" disabled={!signal} onClick={() => setFound('found')}>발견으로 판단</button>
                 <button type="button" onClick={() => setFound('missed')}>미발견으로 판단</button>
-                <p>판단 {found === 'unknown' ? '없음' : found === 'found' ? '발견' : '미발견'} · 시뮬 시간 {snap?.t.toFixed(1) ?? '0'}초 · 면적 {Math.round(ringAreaM2(config.area)).toLocaleString('ko-KR')}㎡ · 촬영 {photo}%</p>
+                <p>판단 {found === 'unknown' ? '없음' : found === 'found' ? '발견' : '미발견'} · 시뮬 시간 {snap?.t.toFixed(1) ?? '0'}초 · 면적 {Math.round(ringAreaM2(config.area)).toLocaleString('ko-KR')}㎡ · 촬영 완료율 {photo}%</p>
               </div>
             ) : null}
             <details>

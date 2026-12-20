@@ -66,7 +66,7 @@ export default function ComparePage() {
         <h2>{title}</h2>
         <div className="compare-map">
           <SimMap snap={snap} satellite home={home} faultAt={snap.drones.find((drone) => drone.lost) ?? null} camera={snap.drones.some((drone) => drone.lost) && snap.reassignAt === null ? 'fault' : 'area'} />
-          <p className="compare-hud">촬영 {(snap.progress.photo * 100).toFixed(1)}% · {snap.t.toFixed(1)}초</p>
+          <p className="compare-hud">촬영 완료율 {(snap.progress.photo * 100).toFixed(1)}% · {snap.t.toFixed(1)}초</p>
         </div>
         <p>미수색 {(unsearchedOf(snap) * 100).toFixed(1)}% · 중복 {(overlapOf(snap) * 100).toFixed(1)}%</p>
         <p>시뮬 {snap.t.toFixed(1)}초 · 재배정 {metrics.reassignS === null ? '—' : `${metrics.reassignS.toFixed(1)}초`} · 이번 연산 {ms.toFixed(1)}ms</p>

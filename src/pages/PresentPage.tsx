@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import PublicShell from '../public/PublicShell';
 import SimMap from '../public/SimMap';
+import Sim3D from '../public/Sim3D';
 import { defaultConfig, SearchSim, type SimSnapshot } from '../sim/engine';
 
 const STEPS = ['임무 준비', '출발', '구역 분담', '수색', '장애 발생', '임무 재배정', '결과 분석'];
 
 type PaceMode = 'brief' | 'normal' | 'detail';
-const PACE: Record<PaceMode, number> = { brief: 8, normal: 3, detail: 1 };
+const PACE: Record<PaceMode, { steps: number; ms: number }> = {
+  brief: { steps: 9, ms: 180 },
+  normal: { steps: 4, ms: 160 },
+  detail: { steps: 1, ms: 120 },
+};
 
 function stepOf(snap: SimSnapshot | null, started: boolean, faultHold: boolean): number {
   if (!snap || !started) return 0;
@@ -44,6 +49,7 @@ export default function PresentPage() {
   const [started, setStarted] = useState(false);
   const [running, setRunning] = useState(false);
   const [basemap, setBasemap] = useState<'satellite' | 'streets' | 'local'>('satellite');
+  const [view3d, setView3d] = useState(false);
   const [paceMode, setPaceMode] = useState<PaceMode>('normal');
   const [repeat, setRepeat] = useState(false);
   const [autoCamera, setAutoCamera] = useState(true);
@@ -77,7 +83,7 @@ export default function PresentPage() {
     const timer = window.setInterval(() => {
       const sim = simRef.current;
       if (!sim) return;
-      for (let i = 0; i < pace; i += 1) sim.step();
+      for (let i = 0; i < pace.steps; i += 1) sim.step();
       const next = sim.snapshot();
       setSnap(next);
       if ((next.detectAt !== null || next.drones.some((drone) => drone.lost)) && faultSeenAt.current === null) {
@@ -90,7 +96,7 @@ export default function PresentPage() {
         setRunning(false);
         if (repeat) window.setTimeout(() => start(true), 1200);
       }
-    }, 180);
+    }, pace.ms);
     return () => window.clearInterval(timer);
   }, [running, pace, repeat]);
 
@@ -150,20 +156,24 @@ export default function PresentPage() {
         }}
         onMouseLeave={() => { if (running) setControls(false); }}
       >
-        <SimMap
-          snap={snap}
-          satellite={basemap === 'satellite'}
-          basemap={basemap}
-          home={home}
-          faultAt={lostDrone}
-          camera={step === 4 ? 'fault' : 'area'}
-          stage
-          autoCamera={autoCamera}
-          handoffId={step >= 5 ? receiver : null}
-          showHandoff={step >= 5}
-          selectedId={step === 4 ? lostDrone?.id ?? null : receiver}
-          onUserMove={() => setAutoCamera(false)}
-        />
+        {view3d ? (
+          <Sim3D snap={snap} followId={null} fpv={false} fitArea />
+        ) : (
+          <SimMap
+            snap={snap}
+            satellite={basemap === 'satellite'}
+            basemap={basemap}
+            home={home}
+            faultAt={lostDrone}
+            camera={step === 4 ? 'fault' : 'area'}
+            stage
+            autoCamera={autoCamera}
+            handoffId={step >= 5 ? receiver : null}
+            showHandoff={step >= 5}
+            selectedId={step === 4 ? lostDrone?.id ?? null : receiver}
+            onUserMove={() => setAutoCamera(false)}
+          />
+        )}
         <header className="present-top">
           <strong>TEAM S</strong>
           <span>모의 비행</span>
@@ -205,9 +215,9 @@ export default function PresentPage() {
           <button type="button" onClick={() => { boot(); }}>처음부터</button>
           <label>재생
             <select value={paceMode} onChange={(event) => setPaceMode(event.target.value as PaceMode)}>
-              <option value="brief">핵심</option>
-              <option value="normal">일반</option>
-              <option value="detail">상세</option>
+              <option value="brief">핵심 · 약 30초</option>
+              <option value="normal">일반 · 약 1분</option>
+              <option value="detail">상세 · 약 3분</option>
             </select>
           </label>
           <button type="button" onClick={() => setRepeat((value) => !value)}>{repeat ? '자동 반복 켜짐' : '자동 반복 꺼짐'}</button>
@@ -216,6 +226,7 @@ export default function PresentPage() {
             {basemap === 'satellite' ? '위성 지도' : basemap === 'streets' ? '기본 지도' : '로컬 도식'}
           </button>
           <button type="button" onClick={() => setAutoCamera((value) => !value)}>{autoCamera ? '자동 카메라 켜짐' : '자동 카메라 꺼짐'}</button>
+          <button type="button" onClick={() => setView3d((value) => !value)}>{view3d ? '2D 지도' : '3D 보기'}</button>
           <a href="#/">발표 종료</a>
         </div>
       </main>

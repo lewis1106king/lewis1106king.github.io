@@ -2,23 +2,40 @@ import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import maplibreWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { colorOf } from './SimMap';
 
 maplibregl.setWorkerUrl(maplibreWorker);
 import type { SimSnapshot } from '../sim/engine';
+
+function turnToward(current: number, goal: number, amount: number): number {
+  let delta = goal - current;
+  while (delta > 180) delta -= 360;
+  while (delta < -180) delta += 360;
+  return current + delta * amount;
+}
+
+function quadHtml(callsign: string, color: string): string {
+  return `<span class="sim-drone-body" style="color:${color}" aria-hidden="true"><svg viewBox="0 0 48 48" width="42" height="42"><g class="rotor"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6.5v11M6.5 12h11" stroke="currentColor" stroke-width="1.4"/></g><g class="rotor"><circle cx="36" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M36 6.5v11M30.5 12h11" stroke="currentColor" stroke-width="1.4"/></g><g class="rotor"><circle cx="12" cy="36" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 30.5v11M6.5 36h11" stroke="currentColor" stroke-width="1.4"/></g><g class="rotor"><circle cx="36" cy="36" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M36 30.5v11M30.5 36h11" stroke="currentColor" stroke-width="1.4"/></g><rect x="18" y="18" width="12" height="12" rx="2" fill="currentColor"/><path d="M24 7l4.5 8h-9z" fill="#F8FAFC"/></svg></span><b>${callsign}</b>`;
+}
 
 export default function Sim3D({
   snap,
   followId,
   fpv,
+  fitArea = false,
 }: {
   snap: SimSnapshot | null;
   followId: string | null;
   fpv: boolean;
+  fitArea?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
+  const shown = useRef<Map<string, { lat: number; lng: number; heading: number }>>(new Map());
+  const target = useRef<Map<string, { lat: number; lng: number; heading: number; failed: boolean; color: string; callsign: string }>>(new Map());
   const [label, setLabel] = useState('3D 지형 불러오는 중');
+  const fitted = useRef(false);
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
@@ -81,6 +98,26 @@ export default function Sim3D({
         paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.18 },
       });
     });
+    let frame = 0;
+    const tick = () => {
+      for (const [id, goal] of target.current) {
+        const now = shown.current.get(id) ?? goal;
+        const lat = now.lat + (goal.lat - now.lat) * 0.2;
+        const lng = now.lng + (goal.lng - now.lng) * 0.2;
+        const heading = turnToward(now.heading, goal.heading, 0.16);
+        shown.current.set(id, { lat, lng, heading });
+        const marker = markers.current.get(id);
+        if (!marker) continue;
+        marker.setLngLat([lng, lat]);
+        const body = marker.getElement().querySelector('.sim-drone-body') as HTMLElement | null;
+        if (body) {
+          body.style.transform = `rotate(${heading}deg)`;
+          body.style.color = goal.failed ? '#EF4444' : goal.color;
+        }
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
     let frames = 0;
     let last = performance.now();
     const measure = (now: number) => {
@@ -100,8 +137,11 @@ export default function Sim3D({
       setLabel((current) => current.includes('가상') ? current : '지도 일부를 불러오지 못했습니다. 표시 중인 지형은 확인이 필요합니다.');
     });
     return () => {
+      window.cancelAnimationFrame(frame);
       markers.current.forEach((marker) => marker.remove());
       markers.current.clear();
+      shown.current.clear();
+      target.current.clear();
       map.remove();
       mapRef.current = null;
     };
@@ -111,26 +151,23 @@ export default function Sim3D({
     const map = mapRef.current;
     if (!map || !snap) return;
     const live = new Set<string>();
-    snap.drones.forEach((drone) => {
+    snap.drones.forEach((drone, index) => {
       live.add(drone.id);
+      const failed = drone.lost || drone.fault;
+      const color = colorOf(index);
+      target.current.set(drone.id, { lat: drone.lat, lng: drone.lng, heading: drone.heading, failed, color, callsign: drone.callsign });
       let marker = markers.current.get(drone.id);
       if (!marker) {
         const el = document.createElement('div');
-        el.className = 'drone3d';
-        el.innerHTML = `<i></i><b>${drone.callsign}</b>`;
-        el.style.setProperty('--drone', drone.lost || drone.fault ? '#EF4444' : '#7DD3FC');
+        el.className = `drone3d${failed ? ' is-failed' : ''}`;
+        el.innerHTML = quadHtml(drone.callsign, failed ? '#EF4444' : color);
         marker = new maplibregl.Marker({ element: el }).setLngLat([drone.lng, drone.lat]).addTo(map);
         markers.current.set(drone.id, marker);
-      } else {
-        marker.setLngLat([drone.lng, drone.lat]);
+        shown.current.set(drone.id, { lat: drone.lat, lng: drone.lng, heading: drone.heading });
       }
-      const blade = marker.getElement().querySelector('i');
-      if (blade) blade.style.transform = `rotate(${drone.heading}deg)`;
-      marker.getElement().style.opacity = drone.lost || drone.fault ? '0.45' : '1';
-      marker.getElement().style.setProperty('--drone', drone.lost || drone.fault ? '#EF4444' : '#7DD3FC');
-      marker.getElement().style.filter = drone.lost || drone.fault ? 'hue-rotate(-40deg)' : 'none';
-      const slot = snap.drones.findIndex((item) => item.id === drone.id);
-      marker.setOffset([(slot - 1) * 22, -Math.min(28, drone.alt * 0.4)]);
+      marker.getElement().style.opacity = failed ? '0.7' : '1';
+      const slot = index;
+      marker.setOffset([(slot - 1) * 18, -Math.min(28, drone.alt * 0.4)]);
     });
     const features = snap.drones.filter((drone) => drone.flying && drone.alt > 8).map((drone) => {
       const d = 0.00018;
@@ -155,24 +192,34 @@ export default function Sim3D({
       if (!live.has(id)) {
         marker.remove();
         markers.current.delete(id);
+        target.current.delete(id);
+        shown.current.delete(id);
       }
     }
-    const target = snap.drones.find((drone) => drone.id === followId) ?? snap.drones[0];
-    if (target && (followId || fpv)) {
+    if (fitArea && !fitted.current && snap.partitions.length) {
+      const bounds = new maplibregl.LngLatBounds();
+      snap.partitions.forEach((part) => part.path.forEach((point) => bounds.extend([point.lng, point.lat])));
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, { padding: { top: 88, bottom: 176, left: 36, right: 36 }, duration: 800, pitch: 52, maxZoom: 16.5 });
+        fitted.current = true;
+      }
+    }
+    const follow = snap.drones.find((drone) => drone.id === followId) ?? snap.drones[0];
+    if (follow && (followId || fpv)) {
       map.easeTo({
-        center: [target.lng, target.lat],
+        center: [follow.lng, follow.lat],
         zoom: fpv ? 17.2 : 15.6,
         pitch: fpv ? 78 : 62,
-        bearing: fpv ? target.heading : map.getBearing(),
+        bearing: fpv ? follow.heading : map.getBearing(),
         duration: 700,
       });
     }
-  }, [snap, followId, fpv]);
+  }, [snap, followId, fpv, fitArea]);
 
   return (
     <div className="sim-map-wrap">
       <div ref={host} className="sim-map sim-3d" />
-      <p className="tile-note">{label} · 드론은 이 화면용으로 그린 쿼드콥터 도형이며 프로펠러가 회전합니다.</p>
+      <p className="tile-note">{label} · 드론 모양은 화면용 쿼드콥터 도형입니다. 실제 비행 물리 모델이 아닙니다.</p>
     </div>
   );
 }

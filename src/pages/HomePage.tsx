@@ -10,8 +10,8 @@ const STEPS = [
   { title: '수색 지역 설정', text: '지도 위에 찾을 구역을 그립니다.' },
   { title: '드론별 구역 배정', text: '여러 대가 서로 다른 구역을 맡습니다.' },
   { title: '동시 탐색', text: '각 드론이 자기 구역을 오가며 촬영합니다.' },
-  { title: '이상 감지', text: '통신이 끊기거나 배터리가 부족하면 표시합니다.' },
-  { title: '남은 임무 이어받기', text: '다른 드론이 아직 끝나지 않은 구역을 이어받습니다.' },
+  { title: '이상 감지', text: 'D01의 통신이 끊기면 지도에 표시합니다.' },
+  { title: '남은 임무 이어받기', text: '남은 수색 구역을 다른 드론이 이어받습니다.' },
   { title: '결과 확인', text: '촬영한 곳과 아직 확인하지 않은 곳을 구분해 봅니다.' },
 ];
 
@@ -99,10 +99,7 @@ export default function HomePage() {
       <section className="plain showcase">
         <h2>멈추면, 남은 구역을 넘깁니다</h2>
         <p>남은 구역은 다른 드론이 이어받습니다.</p>
-        <figure className="wide-photo">
-          <img src={media('drone.jpg')} alt="숲 위를 나는 드론. 설명용 사진이며 이 팀의 실제 비행 기록이 아닙니다." />
-          <figcaption>설명용 사진 · Unsplash · Unsplash License · 이 팀의 비행 장면이 아닙니다.</figcaption>
-        </figure>
+        <p className="fine">아래 지도는 같은 시뮬레이션 엔진으로 미리 계산한 장면입니다.</p>
       </section>
 
       <section className="story">

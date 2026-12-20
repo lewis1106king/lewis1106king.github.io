@@ -115,8 +115,8 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
           <span>시뮬 {snap?.t.toFixed(1) ?? '0.0'}s</span>
           <span>시뮬레이션 · 실제 기체 아님</span>
           <span>기체 {snap?.drones.length ?? 0}</span>
-          <span>촬영 {Math.round((snap?.progress.photo ?? 0) * 100)}%</span>
-          <span>검토 {Math.round((snap?.progress.review ?? 0) * 100)}%</span>
+          <span>촬영 완료율 {Math.round((snap?.progress.photo ?? 0) * 100)}%</span>
+          <span>영상 검토 {Math.round((snap?.progress.review ?? 0) * 100)}%</span>
           <span>확인 {Math.round((snap?.progress.search ?? 0) * 100)}%</span>
           <span>비행 {Math.round((snap?.progress.flight ?? 0) * 100)}%</span>
           <span>경고 {snap?.alerts.length ?? 0}</span>
@@ -235,7 +235,7 @@ export default function LabPage({ onHome: _onHome }: { onHome?: () => void }) {
           <p>마지막 수신 {chosen ? `${chosen.lastHeardMs.toFixed(1)}s` : '— 수신 없음'}</p>
           <p>배정 {chosen?.partitionId ?? '없음'}</p>
           <p>카메라 시뮬 · 실제 영상 없음</p>
-          <p>진행 촬영 {Math.round((snap?.progress.photo ?? 0) * 100)}%</p>
+          <p>진행 촬영 완료율 {Math.round((snap?.progress.photo ?? 0) * 100)}%</p>
           <h2>재배정</h2>
           {last ? (
             <div>

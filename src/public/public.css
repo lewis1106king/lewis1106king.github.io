@@ -28,17 +28,8 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 @media (max-width: 900px) { .compare-split { grid-template-columns: 1fr; } }
 .fake-views { display: grid; gap: 6px; }
 .fake-views p { margin: 0; padding: 8px; background: #0f172a; border: 1px solid #334155; }
-.drone3d { width: 34px; height: 40px; }
-.drone3d i { display: block; width: 28px; height: 28px; margin: 0 auto; border-radius: 8px; background:
-  radial-gradient(circle at 6px 6px, #f8fafc 0 3px, transparent 4px),
-  radial-gradient(circle at 22px 6px, #f8fafc 0 3px, transparent 4px),
-  radial-gradient(circle at 6px 22px, #f8fafc 0 3px, transparent 4px),
-  radial-gradient(circle at 22px 22px, #f8fafc 0 3px, transparent 4px),
-  linear-gradient(var(--drone, #7DD3FC), var(--drone, #7DD3FC));
-  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 10px 10px;
-  background-position: center;
-  background-repeat: no-repeat;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+.drone3d { width: 48px; height: 58px; }
+.drone3d .sim-drone-body { display: block; width: 42px; height: 42px; margin: 0 auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45)); }
 .drone3d b { display: block; color: #f8fafc; font-size: 10px; text-align: center; text-shadow: 0 1px 2px #000; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .drone3d i { animation: none; } }
@@ -58,7 +49,7 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 @media (max-width: 720px) {
   .present-top { font-size: 12px; padding: 8px 10px; gap: 6px 10px; }
   .present-controls { top: 78px; bottom: auto; max-height: 34vh; overflow: auto; }
-  .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { bottom: 168px; font-size: 20px; }
+  .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { bottom: 196px; font-size: 20px; }
   .present-steps { bottom: 28px; }
   .present-steps li { font-size: 11px; padding: 3px 6px; }
   .present-why { top: auto; bottom: 168px; right: 8px; }
@@ -71,7 +62,12 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .stat-label { margin: 6px 0 0; color: #334155; }
 .present-stage { position: relative; height: 100dvh; background: #070b14; overflow: hidden; }
 .present-stage .sim-map-wrap, .present-stage .sim-map { height: 100dvh; }
+.present-stage .sim-3d { height: 100dvh; }
 .present-stage .sim-map-wrap { position: relative; z-index: 1; }
+.present-stage .maplibregl-canvas,
+.present-stage .maplibregl-control-container,
+.present-stage .maplibregl-marker { z-index: 1; }
+.present-top, .present-caption, .present-steps, .present-why, .present-result, .present-return, .present-controls { z-index: 1200; }
 .present-top { position: absolute; top: 0; left: 0; right: 0; z-index: 800; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 18px; background: rgba(7, 11, 20, 0.78); color: #f8fafc; }
 .present-top strong { letter-spacing: 0.04em; }
 .present-why { position: absolute; top: 64px; right: 16px; z-index: 800; width: min(320px, calc(100% - 32px)); padding: 10px 12px; border-radius: 12px; background: rgba(7, 11, 20, 0.78); color: #e2e8f0; font-size: 12px; }

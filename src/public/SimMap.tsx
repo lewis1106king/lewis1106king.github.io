@@ -3,10 +3,10 @@ import L from 'leaflet';
 import { DEFAULT_CAMERA, footprintMeters } from '../algo/camera';
 import type { SimSnapshot } from '../sim/engine';
 
-const COLORS = ['#38BDF8', '#FBBF24', '#34D399', '#F472B6', '#A78BFA', '#FB7185', '#2DD4BF', '#F97316', '#818CF8', '#E879F9'];
+export const DRONE_COLORS = ['#38BDF8', '#FBBF24', '#34D399', '#F472B6', '#A78BFA', '#FB7185', '#2DD4BF', '#F97316', '#818CF8', '#E879F9'];
 
-function colorOf(index: number): string {
-  return COLORS[index % COLORS.length];
+export function colorOf(index: number): string {
+  return DRONE_COLORS[index % DRONE_COLORS.length];
 }
 
 function droneIcon(color: string, heading: number, failed: boolean, callsign: string, selected: boolean): L.DivIcon {
@@ -127,11 +127,11 @@ export default function SimMap({
         const el = marker.getElement();
         if (!el) continue;
         let dx = (placed.length - 1) * 42 - 42;
-        let dy = 26;
+        let dy = -28;
         for (const other of placed) {
           if (Math.hypot(point.x + dx - (other.x + other.dx), point.y + dy - (other.y + other.dy)) < 52) {
             dx += 34;
-            dy += 18;
+            dy -= 16;
           }
         }
         const label = el.querySelector('b');
@@ -345,7 +345,7 @@ export default function SimMap({
         duration: 1.1,
         easeLinearity: 0.18,
         paddingTopLeft: stage ? [36, 88] : [24, 24],
-        paddingBottomRight: stage ? [36, 176] : [24, 24],
+        paddingBottomRight: stage ? [36, window.innerWidth <= 720 ? 300 : 340] : [24, 24],
         maxZoom: camera === 'fault' ? 17 : 19,
       });
       fitted.current = key;
