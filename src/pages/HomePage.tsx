@@ -71,13 +71,13 @@ export default function HomePage() {
       <section className="hero">
         <div>
           <p className="eyebrow">TEAM S</p>
-          <h1>다중 드론 협력 수색</h1>
-          <p className="lead">구역을 나누고, 멈춘 드론의 남은 수색을 이어받습니다.</p>
+          <h1>한 대가 멈춰도, 수색은 계속됩니다.</h1>
+          <p className="lead">여러 드론이 구역을 나누고, 장애가 나면 남은 구역을 다시 맡깁니다.</p>
           <div className="hero-actions">
-            <a className="btn-solid" href="#/lab">시뮬레이터 체험하기</a>
-            <a className="btn-line" href="#/tech">시스템 소개</a>
+            <a className="btn-solid" href="#/present">3D 시연 시작</a>
+            <a className="btn-line" href="#/tech">작동 원리 보기</a>
           </div>
-          <p className="fine">브라우저 안의 모의 비행입니다. 실제 구조 활동이 아닙니다.</p>
+          <p className="fine">모의 시뮬레이션으로 작동 원리를 검증하는 개발 프로젝트입니다. 실제 구조 현장에서 검증된 제품이 아닙니다.</p>
         </div>
         <HeroSim />
       </section>

@@ -63,6 +63,8 @@ export default function PresentPage() {
   const stageRef = useRef<HTMLElement | null>(null);
   const simRef = useRef<SearchSim | null>(null);
   const wallStart = useRef<number | null>(null);
+  const playedMs = useRef(0);
+  const repeatTimer = useRef<number | null>(null);
   const faultSeenAt = useRef<number | null>(null);
   const home = defaultConfig().home;
   const step = stepOf(snap, started, faultHold);
@@ -76,6 +78,9 @@ export default function PresentPage() {
     setRunning(false);
     setWall(0);
     wallStart.current = null;
+    playedMs.current = 0;
+    if (repeatTimer.current !== null) window.clearTimeout(repeatTimer.current);
+    repeatTimer.current = null;
     setAutoCamera(true);
     setFaultHold(false);
     faultSeenAt.current = null;
@@ -112,10 +117,12 @@ export default function PresentPage() {
         setFaultHold(true);
       }
       if (faultSeenAt.current !== null && Date.now() - faultSeenAt.current > 2600) setFaultHold(false);
-      if (wallStart.current !== null) setWall((Date.now() - wallStart.current) / 1000);
+      if (wallStart.current !== null) setWall((playedMs.current + Date.now() - wallStart.current) / 1000);
       if (next.done) {
+        if (wallStart.current !== null) playedMs.current += Date.now() - wallStart.current;
+        wallStart.current = null;
         setRunning(false);
-        if (repeat) window.setTimeout(() => start(true), 1200);
+        if (repeat) repeatTimer.current = window.setTimeout(() => start(true), 1200);
       }
     }, pace.ms);
     return () => window.clearInterval(timer);
@@ -126,7 +133,16 @@ export default function PresentPage() {
     setStarted(true);
     setRunning(true);
     setControls(touchUi);
-    if (wallStart.current === null) wallStart.current = Date.now() - wall * 1000;
+    if (wallStart.current === null) wallStart.current = Date.now();
+  };
+
+  const pause = () => {
+    if (wallStart.current !== null) {
+      playedMs.current += Date.now() - wallStart.current;
+      wallStart.current = null;
+      setWall(playedMs.current / 1000);
+    }
+    setRunning(false);
   };
 
   useEffect(() => {
@@ -135,7 +151,7 @@ export default function PresentPage() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
       if (event.code === 'Space') {
         event.preventDefault();
-        if (running) setRunning(false);
+        if (running) pause();
         else start();
       } else if (event.key === 'f' || event.key === 'F') {
         event.preventDefault();
@@ -261,8 +277,7 @@ export default function PresentPage() {
           </section>
         ) : null}
         <div className={controls || touchUi ? 'present-controls on' : 'present-controls'}>
-          <button type="button" onClick={() => start()}>{started && !running ? '재개' : '시작'}</button>
-          <button type="button" onClick={() => setRunning(false)}>일시정지</button>
+          <button type="button" onClick={() => { if (running) pause(); else start(); }}>{running ? '일시정지' : started ? '재개' : '시작'}</button>
           <button type="button" onClick={() => { boot(); }}>처음부터</button>
           <a href="#/">발표 종료</a>
           <details className="present-more">

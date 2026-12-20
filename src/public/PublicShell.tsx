@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 
 const LINKS = [
   { href: '#/', label: '홈' },
-  { href: '#/tech', label: '기술 소개' },
-  { href: '#/lab', label: '모의 시뮬레이터' },
-  { href: '#/control', label: '관제센터' },
+  { href: '#/lab', label: '3D 시뮬레이터' },
+  { href: '#/present', label: '발표 모드' },
+  { href: '#/tech', label: '기술 및 연구' },
   { href: '#/bench', label: '성능 검증' },
+  { href: '#/compare', label: '방식 비교' },
   { href: '#/guide', label: '이용 안내' },
 ];
 

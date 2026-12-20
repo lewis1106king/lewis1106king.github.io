@@ -27,8 +27,8 @@ export default function ComparePage() {
 
   const prepare = () => {
     const shared = { seed, droneCount: 3, failAtS: 40, failKind: 'lost' as const, windMps: 1, rain: 0.1, batteries: [90, 88, 86] };
-    leftRef.current = new SearchSim(defaultConfig({ ...shared, policy: 'nearest' }));
-    rightRef.current = new SearchSim(defaultConfig({ ...shared, policy: 'weighted' }));
+    leftRef.current = new SearchSim(defaultConfig({ ...shared, policy: 'weighted', reassignEnabled: false }));
+    rightRef.current = new SearchSim(defaultConfig({ ...shared, policy: 'weighted', reassignEnabled: true }));
     setLeft(leftRef.current.snapshot());
     setRight(rightRef.current.snapshot());
     setCompute({ left: 0, right: 0 });
@@ -80,15 +80,16 @@ export default function ComparePage() {
     <PublicShell active="#/bench" dark>
       <main className="sim-page">
         <h1>알고리즘 비교</h1>
-        <p>같은 조건에서 최근접과 가중치를 나란히 봅니다. 성공은 촬영 99.9% 이상입니다.</p>
+        <p>같은 조건에서 재배정 없는 단순 비교 모델과 TEAM S 재배정을 나란히 봅니다. 모든 기존 드론이 재배정을 하지 않는다는 뜻은 아닙니다. 성공은 촬영 99.9% 이상입니다.</p>
         <label>시드 <input value={seed} onChange={(event) => setSeed(Number(event.target.value) || 0)} /></label>
         <div className="sim-controls">
           <button type="button" onClick={() => { prepare(); setRunning(true); }}>동시에 시작</button>
           <button type="button" onClick={() => setRunning(false)}>일시정지</button>
+          <button type="button" onClick={() => setRunning(true)}>재개</button>
         </div>
         <div className="compare-split">
-          {panel('최근접', left, 'nearest', compute.left)}
-          {panel('가중치', right, 'weighted', compute.right)}
+          {panel('재배정 없음', left, 'weighted', compute.left)}
+          {panel('TEAM S 재배정', right, 'weighted', compute.right)}
         </div>
       </main>
     </PublicShell>

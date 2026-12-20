@@ -141,6 +141,9 @@ export default function SimMap({
             dy -= 16;
           }
         }
+        const size = map.getSize();
+        dx = Math.max(12 - point.x, Math.min(dx, size.x - 12 - point.x));
+        dy = Math.max(12 - point.y, Math.min(dy, size.y - 12 - point.y));
         const label = el.querySelector('b');
         if (label) label.style.transform = `translate(${dx}px, ${dy}px)`;
         placed.push({ x: point.x, y: point.y, dx, dy, el });
@@ -152,11 +155,13 @@ export default function SimMap({
       map.invalidateSize();
       fitted.current = '';
     };
-    window.setTimeout(resize, 80);
-    window.setTimeout(resize, 400);
+    const resizeEarly = window.setTimeout(resize, 80);
+    const resizeLate = window.setTimeout(resize, 400);
     window.addEventListener('resize', resize);
     return () => {
       window.cancelAnimationFrame(frame);
+      window.clearTimeout(resizeEarly);
+      window.clearTimeout(resizeLate);
       window.removeEventListener('resize', resize);
       map.remove();
       mapRef.current = null;

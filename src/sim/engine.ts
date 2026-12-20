@@ -75,6 +75,7 @@ export type SimConfig = {
   batteryRate?: number;
   commsDrop?: number;
   randomize?: boolean;
+  reassignEnabled?: boolean;
 };
 
 export type SimSnapshot = {
@@ -129,6 +130,7 @@ export function defaultConfig(partial: Partial<SimConfig> = {}): SimConfig {
     batteryRate: 1,
     commsDrop: 0,
     randomize: false,
+    reassignEnabled: true,
     ...partial,
   };
 }
@@ -421,9 +423,9 @@ export class SearchSim {
         if (this.t + 1e-6 >= (this.config.failAtS ?? this.t) + delay || this.config.failAtS === null) {
           this.detectAt = this.t;
           this.log('detect', `${drone.callsign} ${drone.lost ? '통신 두절' : drone.fault ? '기체 고장' : '배터리 부족'} 감지`, drone.id);
-          this.reassignFrom(drone);
+          if (this.config.reassignEnabled !== false) this.reassignFrom(drone);
         }
-      } else if (failed && drone.partitionId && this.detectAt !== null) {
+      } else if (failed && drone.partitionId && this.detectAt !== null && this.config.reassignEnabled !== false) {
         this.reassignFrom(drone);
       }
     }

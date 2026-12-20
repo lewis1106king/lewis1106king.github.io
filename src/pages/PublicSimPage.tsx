@@ -110,7 +110,8 @@ export default function PublicSimPage() {
 
   const config = useMemo(
     () => {
-      const next = configFor(scenario, count, { gpsNoiseM: noise, commsDelayMs: delay, altitudeM: altitude, policy, windMps: wind, fog, rain, batteryRate, commsDrop });
+      const next = configFor(scenario, count, { gpsNoiseM: noise, commsDelayMs: delay, policy, windMps: wind, fog, rain, batteryRate, commsDrop });
+      if (altitude !== 40) next.altitudeM = altitude;
       if (scenario === 'custom' && customArea) {
         next.area = customArea;
         next.home = { lat: customArea[0].lat - 0.0004, lng: customArea[0].lng };
@@ -130,6 +131,8 @@ export default function PublicSimPage() {
     setDemo(false);
     demoLock.current = false;
     setWall(0);
+    setFound('unknown');
+    setSignal(false);
   };
 
   useEffect(() => {
@@ -150,7 +153,7 @@ export default function PublicSimPage() {
         photo: next.progress.photo,
         drones: next.drones.map((drone) => ({ id: drone.id, lat: drone.lat, lng: drone.lng, heading: drone.heading, battery: drone.battery, lost: drone.lost })),
       });
-      if (framesRef.current.length > 400) framesRef.current.shift();
+      if (framesRef.current.length > 2400) framesRef.current.shift();
       if (scenario === 'multi' && next.t >= 36 && next.drones[1] && !next.drones[1].lost) sim.inject('lost', next.drones[1].id);
       const failed = next.drones.find((drone) => drone.lost || drone.fault || drone.battery <= 15);
       if (failed) setFaultAt({ lat: failed.lat, lng: failed.lng });
@@ -223,7 +226,7 @@ export default function PublicSimPage() {
         </div>
         <div className="scenario-row" role="list">
           {SCENARIOS.map((item) => (
-            <button key={item.id} type="button" className={scenario === item.id ? 'on' : ''} onClick={() => { setScenario(item.id); setSignal(false); setFound('unknown'); if (item.id === 'wide') setCount(12); else if (item.id !== 'mountain' && item.id !== 'forest') setCount(3); }}>
+            <button key={item.id} type="button" className={scenario === item.id ? 'on' : ''} onClick={() => { demoLock.current = false; setDemo(false); setRunning(false); setScenario(item.id); setSignal(false); setFound('unknown'); if (item.id === 'wide') setCount(12); else setCount(3); }}>
               <b>{item.label}</b>
               <span>{item.text}</span>
             </button>

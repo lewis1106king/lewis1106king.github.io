@@ -35,11 +35,21 @@ export default function Sim3D({
   const shown = useRef<Map<string, { lat: number; lng: number; heading: number }>>(new Map());
   const target = useRef<Map<string, { lat: number; lng: number; heading: number; failed: boolean; color: string; callsign: string }>>(new Map());
   const [label, setLabel] = useState('3D 지형 불러오는 중');
+  const [failed, setFailed] = useState(false);
   const fitted = useRef(false);
 
   useEffect(() => {
     if (!host.current || mapRef.current) return undefined;
-    const map = new maplibregl.Map({
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (!gl) {
+      setFailed(true);
+      setLabel('이 브라우저는 3D를 지원하지 않습니다. 2D 지도를 사용하세요.');
+      return undefined;
+    }
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
       container: host.current,
       style: {
         version: 8,
@@ -64,11 +74,16 @@ export default function Sim3D({
       zoom: 15,
       pitch: 62,
       maxPitch: 80,
-    });
+      });
+    } catch {
+      setFailed(true);
+      setLabel('3D 지도를 시작하지 못했습니다. 2D 지도를 사용하세요.');
+      return undefined;
+    }
     mapRef.current = map;
     map.on('load', () => {
       try {
-        map.setTerrain({ source: 'dem', exaggeration: 1.2 });
+        map.setTerrain({ source: 'dem', exaggeration: 1 });
         setLabel('실제 지형 높이 · Terrarium DEM.');
       } catch {
         setLabel('지형을 불러오지 못해 평평한 가상 지형으로 표시합니다.');
@@ -83,7 +98,7 @@ export default function Sim3D({
           paint: {
             'fill-extrusion-color': '#cbd5e1',
             'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
-            'fill-extrusion-opacity': 0.72,
+            'fill-extrusion-opacity': 0.42,
           },
         });
         setLabel((current) => `${current} 건물 입체는 OpenFreeMap 벡터 타일입니다.`);
@@ -133,8 +148,23 @@ export default function Sim3D({
       window.requestAnimationFrame(measure);
     };
     window.requestAnimationFrame(measure);
+    let tileFails = 0;
     map.on('error', () => {
-      setLabel((current) => current.includes('가상') ? current : '지도 일부를 불러오지 못했습니다. 표시 중인 지형은 확인이 필요합니다.');
+      tileFails += 1;
+      if (tileFails >= 4) {
+        try {
+          map.setStyle({
+            version: 8,
+            sources: {},
+            layers: [{ id: 'local', type: 'background', paint: { 'background-color': '#132033' } }],
+          });
+          setLabel('외부 지형을 불러오지 못해 로컬 가상 지형을 표시합니다. 실제 지형이 아닙니다.');
+        } catch {
+          setLabel('지도 일부를 불러오지 못했습니다. 표시 중인 지형은 확인이 필요합니다.');
+        }
+      } else {
+        setLabel((current) => current.includes('가상') ? current : '지도 일부를 불러오지 못했습니다. 표시 중인 지형은 확인이 필요합니다.');
+      }
     });
     return () => {
       window.cancelAnimationFrame(frame);
@@ -218,7 +248,7 @@ export default function Sim3D({
 
   return (
     <div className="sim-map-wrap">
-      <div ref={host} className="sim-map sim-3d" />
+      {failed ? <p className="sim-message">3D를 시작하지 못했습니다. 2D 지도로 같은 시뮬레이션을 볼 수 있습니다.</p> : <div ref={host} className="sim-map sim-3d" />}
       <p className="tile-note">{label} · 드론 모양은 화면용 쿼드콥터 도형입니다. 실제 비행 물리 모델이 아닙니다.</p>
     </div>
   );

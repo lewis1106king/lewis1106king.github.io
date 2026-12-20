@@ -62,15 +62,16 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
   .present-why { top: calc(56px + env(safe-area-inset-top)); }
 }
 @media (max-width: 720px), (max-height: 500px) {
-  .present-brand, .present-mode, .present-wall { display: none; }
+  .present-brand, .present-wall { display: none; }
   .present-top { font-size: 13px; gap: 6px 10px; padding-bottom: 8px; }
   .present-steps li:not(.on) { display: none; }
   .present-stage .present-caption, .present-stage:has(.present-controls.on) .present-caption { font-size: 16px; width: calc(100% - 20px); }
   .present-legend, .present-why { max-width: calc(100% - 16px); }
   .present-result { width: calc(100% - 24px); top: 42%; }
 }
-.present-more { display: contents; }
-.present-more summary { display: none; }
+.present-more { display: block; }
+.present-more summary { display: flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 999px; background: #111c2e; border: 1px solid #263449; color: #e2e8f0; }
+.present-more[open] { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 720px), (max-height: 500px) {
   .present-more { display: block; position: relative; }
   .present-more summary { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 999px; background: #111c2e; border: 1px solid #263449; color: #e2e8f0; }
