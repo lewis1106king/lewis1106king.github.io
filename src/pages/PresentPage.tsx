@@ -16,7 +16,7 @@ const PACE: Record<PaceMode, { steps: number; ms: number }> = {
 function stepOf(snap: SimSnapshot | null, started: boolean, faultHold: boolean): number {
   if (!snap || !started) return 0;
   const lost = snap.drones.some((drone) => drone.lost || drone.fault);
-  if (snap.done && !faultHold) return 8;
+  if (snap.done) return 8;
   if (snap.reassignAt !== null && snap.recoverAt !== null) return 7;
   if (snap.reassignAt !== null) return 6;
   if (snap.detectAt !== null && !faultHold) return 5;
@@ -76,6 +76,10 @@ export default function PresentPage() {
       return undefined;
     }
     if (rawStep === step) return undefined;
+    if (rawStep === 8) {
+      setStep(8);
+      return undefined;
+    }
     const dwell = step >= 3 && rawStep >= 4 ? 900 : 0;
     const timer = window.setTimeout(() => setStep((current) => Math.min(rawStep, current + 1)), dwell);
     return () => window.clearTimeout(timer);
@@ -131,6 +135,7 @@ export default function PresentPage() {
       if (faultSeenAt.current !== null && Date.now() - faultSeenAt.current > 2600) setFaultHold(false);
       if (wallStart.current !== null) setWall((playedMs.current + Date.now() - wallStart.current) / 1000);
       if (next.done) {
+        setFaultHold(false);
         if (wallStart.current !== null) playedMs.current += Date.now() - wallStart.current;
         wallStart.current = null;
         setRunning(false);
