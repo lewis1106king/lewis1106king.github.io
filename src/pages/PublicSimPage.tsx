@@ -7,6 +7,8 @@ import type { LatLng } from '../domain/rules';
 import { searchPlaces } from '../lib/geocode';
 import { ringAreaM2 } from '../algo/geo';
 import Sim3D from '../public/Sim3D';
+import ThermalView from '../public/ThermalView';
+import { saveSimRecord, type SimFrame } from '../sync/sim-records';
 
 type ScenarioId = 'coop' | 'mountain' | 'urban' | 'forest' | 'disaster' | 'lost' | 'battery' | 'fault' | 'multi' | 'wide' | 'missing' | 'custom';
 
@@ -104,6 +106,7 @@ export default function PublicSimPage() {
   const demoStarted = useRef(0);
   const demoLock = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const framesRef = useRef<SimFrame[]>([]);
 
   const config = useMemo(
     () => {
@@ -121,6 +124,7 @@ export default function PublicSimPage() {
     const sim = new SearchSim(next);
     simRef.current = sim;
     setSnap(sim.snapshot());
+    framesRef.current = [];
     setFaultAt(null);
     setRunning(false);
     setDemo(false);
@@ -141,6 +145,12 @@ export default function PublicSimPage() {
       for (let i = 0; i < speed; i += 1) sim.step();
       const next = sim.snapshot();
       setSnap(next);
+      framesRef.current.push({
+        t: next.t,
+        photo: next.progress.photo,
+        drones: next.drones.map((drone) => ({ id: drone.id, lat: drone.lat, lng: drone.lng, heading: drone.heading, battery: drone.battery, lost: drone.lost })),
+      });
+      if (framesRef.current.length > 400) framesRef.current.shift();
       if (scenario === 'multi' && next.t >= 36 && next.drones[1] && !next.drones[1].lost) sim.inject('lost', next.drones[1].id);
       const failed = next.drones.find((drone) => drone.lost || drone.fault || drone.battery <= 15);
       if (failed) setFaultAt({ lat: failed.lat, lng: failed.lng });
@@ -150,9 +160,18 @@ export default function PublicSimPage() {
         if (near) setSignal(true);
       }
       if (next.done) {
-        const records = JSON.parse(localStorage.getItem('teams-records') ?? '[]') as unknown[];
-        records.unshift({ at: new Date().toISOString(), scenario, drones: next.drones.length, photo: next.progress.photo, time: next.t, success: next.progress.photo >= 0.999 });
-        localStorage.setItem('teams-records', JSON.stringify(records.slice(0, 30)));
+        void saveSimRecord({
+          id: `${Date.now()}`,
+          at: new Date().toISOString(),
+          scenario,
+          drones: next.drones.length,
+          photo: next.progress.photo,
+          time: next.t,
+          success: next.progress.photo >= 0.999,
+          events: next.events.map((event) => ({ t: event.t, message: event.message })),
+          frames: framesRef.current.slice(),
+          area: config.area,
+        });
       }
       if (demo) setWall((Date.now() - demoStarted.current) / 1000);
       if (next.done || (demo && (Date.now() - demoStarted.current) / 1000 >= 80)) setRunning(false);
@@ -272,7 +291,7 @@ export default function PublicSimPage() {
                 <p>가상 탐지입니다. 실제 인공지능 판별이 아닙니다.</p>
                 <div className="fake-views">
                   <p>가상 카메라 · 실제 영상 없음<br />{signal ? '구역 중앙 근처에 가상 표시' : '신호 없음'}</p>
-                  <p>가상 열화상 · 실제 센서 없음<br />{signal ? '가상 열원 표시' : '신호 없음'}</p>
+                  <ThermalView active={signal} />
                 </div>
                 <button type="button" disabled={!signal} onClick={() => setFound('found')}>발견으로 판단</button>
                 <button type="button" onClick={() => setFound('missed')}>미발견으로 판단</button>

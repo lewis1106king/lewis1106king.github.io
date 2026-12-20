@@ -49,11 +49,50 @@ export default function Sim3D({
     map.on('load', () => {
       try {
         map.setTerrain({ source: 'dem', exaggeration: 1.2 });
-        setLabel('실제 지형 높이 · Terrarium DEM. 건물은 이 지도에 없습니다.');
+        setLabel('실제 지형 높이 · Terrarium DEM.');
       } catch {
         setLabel('지형을 불러오지 못해 평평한 가상 지형으로 표시합니다.');
       }
+      try {
+        map.addSource('openmaptiles', { type: 'vector', url: 'https://tiles.openfreemap.org/planet' });
+        map.addLayer({
+          id: 'buildings',
+          type: 'fill-extrusion',
+          source: 'openmaptiles',
+          'source-layer': 'building',
+          paint: {
+            'fill-extrusion-color': '#cbd5e1',
+            'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
+            'fill-extrusion-opacity': 0.72,
+          },
+        });
+        setLabel((current) => `${current} 건물 입체는 OpenFreeMap 벡터 타일입니다.`);
+      } catch {
+        setLabel((current) => `${current} 건물 타일을 불러오지 못해 건물은 표시하지 않습니다. 모의 건물이 아닙니다.`);
+      }
+      map.addSource('footprints', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'footprints',
+        type: 'fill',
+        source: 'footprints',
+        paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.18 },
+      });
     });
+    let frames = 0;
+    let last = performance.now();
+    const measure = (now: number) => {
+      frames += 1;
+      if (now - last >= 2000) {
+        const fps = frames / ((now - last) / 1000);
+        if (fps < 40) {
+          map.setPixelRatio(1);
+          setLabel((current) => `${current} 초당 ${fps.toFixed(0)}프레임이라 화질을 낮췄습니다. 2D 지도를 권합니다.`);
+        }
+        return;
+      }
+      window.requestAnimationFrame(measure);
+    };
+    window.requestAnimationFrame(measure);
     map.on('error', () => {
       setLabel((current) => current.includes('가상') ? current : '지도 일부를 불러오지 못했습니다. 표시 중인 지형은 확인이 필요합니다.');
     });
@@ -84,7 +123,28 @@ export default function Sim3D({
       const blade = marker.getElement().querySelector('i');
       if (blade) blade.style.transform = `rotate(${drone.heading}deg)`;
       marker.getElement().style.opacity = drone.lost || drone.fault ? '0.45' : '1';
+      marker.getElement().style.filter = drone.lost || drone.fault ? 'hue-rotate(-40deg)' : 'none';
+      marker.setOffset([0, -Math.min(28, drone.alt * 0.4)]);
     });
+    const features = snap.drones.filter((drone) => drone.flying && drone.alt > 8).map((drone) => {
+      const d = 0.00018;
+      return {
+        type: 'Feature' as const,
+        properties: {},
+        geometry: {
+          type: 'Polygon' as const,
+          coordinates: [[
+            [drone.lng - d, drone.lat - d],
+            [drone.lng + d, drone.lat - d],
+            [drone.lng + d, drone.lat + d],
+            [drone.lng - d, drone.lat + d],
+            [drone.lng - d, drone.lat - d],
+          ]],
+        },
+      };
+    });
+    const source = map.getSource('footprints') as maplibregl.GeoJSONSource | undefined;
+    source?.setData({ type: 'FeatureCollection', features });
     for (const [id, marker] of markers.current) {
       if (!live.has(id)) {
         marker.remove();
@@ -106,7 +166,7 @@ export default function Sim3D({
   return (
     <div className="sim-map-wrap">
       <div ref={host} className="sim-map sim-3d" />
-      <p className="tile-note">{label} · 프로펠러 표시는 단순 도형입니다.</p>
+      <p className="tile-note">{label} · 드론은 이 화면용으로 그린 쿼드콥터 도형이며 프로펠러가 회전합니다.</p>
     </div>
   );
 }

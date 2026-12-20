@@ -21,6 +21,9 @@ html.public-root, html.public-root body, html.public-root #root { background: #f
 .sim-map-wrap { position: relative; }
 .sim-map { width: 100%; background: #0f172a; }
 .sim-3d, .sim-page > .sim-map-wrap .sim-map { height: min(68vh, 680px); }
+.compare-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.compare-pane .sim-map, .plain .sim-map { height: 420px; }
+@media (max-width: 900px) { .compare-split { grid-template-columns: 1fr; } }
 .fake-views { display: grid; gap: 6px; }
 .fake-views p { margin: 0; padding: 8px; background: #0f172a; border: 1px solid #334155; }
 .drone3d { width: 28px; height: 28px; }

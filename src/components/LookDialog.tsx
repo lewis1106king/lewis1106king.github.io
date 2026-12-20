@@ -11,7 +11,7 @@ export function useLook(): Look {
       const next = loadLook();
       setLook(next);
       const hash = window.location.hash.replace(/^#/, '') || '/';
-      const publicPage = hash === '/' || hash.startsWith('/tech') || hash.startsWith('/guide') || (hash.startsWith('/lab') && !hash.startsWith('/lab-pro')) || hash.startsWith('/bench') || hash.startsWith('/control') || hash.startsWith('/compare') || hash.startsWith('/business') || hash.startsWith('/records') || hash.startsWith('/present');
+      const publicPage = hash === '/' || hash.startsWith('/tech') || hash.startsWith('/guide') || (hash.startsWith('/lab') && !hash.startsWith('/lab-pro')) || hash.startsWith('/bench') || hash.startsWith('/control') || hash.startsWith('/compare') || hash.startsWith('/business') || hash.startsWith('/records') || hash.startsWith('/present') || hash.startsWith('/compare');
       if (!publicPage) applyLook(next);
     };
     sync();

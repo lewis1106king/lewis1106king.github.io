@@ -74,6 +74,7 @@ export type SimConfig = {
   rain?: number;
   batteryRate?: number;
   commsDrop?: number;
+  randomize?: boolean;
 };
 
 export type SimSnapshot = {
@@ -127,6 +128,7 @@ export function defaultConfig(partial: Partial<SimConfig> = {}): SimConfig {
     rain: 0,
     batteryRate: 1,
     commsDrop: 0,
+    randomize: false,
     ...partial,
   };
 }
@@ -168,6 +170,14 @@ export class SearchSim {
 
   reset(): void {
     this.rng = mulberry32(this.config.seed);
+    if (this.config.randomize) {
+      const span = this.config.droneCount;
+      this.config.failAtS = 50 + Math.floor(this.rng() * 50);
+      this.config.failDroneIndex = Math.floor(this.rng() * span);
+      this.config.windMps = Number((this.rng() * 5).toFixed(2));
+      this.config.commsDrop = Number((this.rng() * 0.12).toFixed(3));
+      this.config.batteries = Array.from({ length: span }, () => 78 + this.rng() * 18);
+    }
     this.t = 0;
     this.events = [];
     this.lastAssign = [];

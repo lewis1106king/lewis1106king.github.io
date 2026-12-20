@@ -88,6 +88,19 @@ export default function BenchPage() {
           setLive(`방금 다시 계산한 10대 가중치 촬영 평균 ${(mean(photos) * 100).toFixed(1)}% · 표준편차 ${(stdev(photos) * 100).toFixed(1)}% · n=${photos.length}. 성공 기준은 바꾸지 않았습니다.`);
         }}>10대 조건을 지금 다시 계산</button>
         {live ? <p>{live}</p> : null}
+        <button type="button" className="btn-line" onClick={() => {
+          const seeds = [11, 22, 33, 44, 55];
+          const fixed: number[] = [];
+          const random: number[] = [];
+          for (const seed of seeds) {
+            const a = new SearchSim(defaultConfig({ seed, droneCount: 3, failAtS: 80, failKind: 'lost', policy: 'weighted', maxTimeS: 900 }));
+            const b = new SearchSim(defaultConfig({ seed, droneCount: 3, failAtS: 80, failKind: 'lost', policy: 'weighted', maxTimeS: 900, randomize: true }));
+            fixed.push(metricsOf(a.run(), 'weighted', 3, seed, [90, 90, 90], 900, 'lost').completion);
+            random.push(metricsOf(b.run(), 'weighted', 3, seed, b.drones.map((drone) => drone.battery), 900, 'lost').completion);
+          }
+          setLive(`결정론 실험 촬영 평균 ${(mean(fixed) * 100).toFixed(1)}% · 표준편차 ${(stdev(fixed) * 100).toFixed(1)}% · n=${fixed.length}. 무작위 실험 촬영 평균 ${(mean(random) * 100).toFixed(1)}% · 표준편차 ${(stdev(random) * 100).toFixed(1)}% · n=${random.length}. 무작위 실험은 시드가 장애 시각, 대상 기체, 바람, 통신 손실, 초기 배터리를 바꿉니다.`);
+        }}>결정론과 무작위 실험 비교</button>
+        <p>10대 실패 원인: 촬영이 99.9%에 못 미치면 성공이 아닙니다. 분할 폭을 카메라 화각 이상으로 막아도 이웃 경로의 촬영 범위가 겹치고, 장애 기체의 남은 칸이 제한 시간 안에 다 촬영되지 않으면 실패로 남습니다. 성공 기준은 그대로입니다.</p>
         <p>10대 통신 두절에서 최근접 촬영 50.6%, 가중치 92.9%, 성공률 0%인 이유는 촬영이 99.9%에 못 미치기 때문입니다. 표준편차가 0에 가까운 것은 시드가 달라도 같은 구역과 같은 경로 계산이 반복되기 때문입니다. 장애 시각만 시드에 따라 조금 달라집니다.</p>
         <p className="notice">아래 숫자는 실제 비행 결과가 아닙니다. 같은 조건의 시뮬레이션을 여러 번 돌린 측정값입니다.</p>
         {error ? <p role="alert">{error}</p> : null}
