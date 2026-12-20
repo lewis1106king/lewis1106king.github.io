@@ -80,7 +80,7 @@ export default function ComparePage() {
     <PublicShell active="#/bench" dark>
       <main className="sim-page">
         <h1>알고리즘 비교</h1>
-        <p>같은 조건에서 재배정 없는 단순 비교 모델과 TEAM S 재배정을 나란히 봅니다. 모든 기존 드론이 재배정을 하지 않는다는 뜻은 아닙니다. 성공은 촬영 99.9% 이상입니다.</p>
+        <p>같은 시드와 같은 통신 두절 조건입니다. 왼쪽은 멈춘 드론의 남은 구역을 다시 맡기지 않고, 오른쪽은 TEAM S가 재배정합니다. 성공은 촬영 99.9% 이상입니다.</p>
         <label>시드 <input value={seed} onChange={(event) => setSeed(Number(event.target.value) || 0)} /></label>
         <div className="sim-controls">
           <button type="button" onClick={() => { prepare(); setRunning(true); }}>동시에 시작</button>

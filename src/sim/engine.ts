@@ -278,7 +278,7 @@ export class SearchSim {
   isDone(): boolean {
     const unfinished = unfinishedCells(this.cells);
     const flying = this.drones.some((drone) => drone.flying && !drone.lost && !drone.fault);
-    const canSweep = this.sweepCount < 3 && this.drones.some((drone) => !drone.lost && !drone.fault && drone.battery > 15);
+    const canSweep = this.config.reassignEnabled !== false && this.sweepCount < 3 && this.drones.some((drone) => !drone.lost && !drone.fault && drone.battery > 15);
     return unfinished.length === 0 || (!flying && !canSweep && this.t > 2) || this.t >= this.config.maxTimeS;
   }
 
@@ -333,6 +333,7 @@ export class SearchSim {
   }
 
   private sweepIfStalled(): void {
+    if (this.config.reassignEnabled === false) return;
     const open = unfinishedCells(this.cells);
     if (!open.length || this.t >= this.config.maxTimeS) return;
     const flying = this.drones.some((drone) => drone.flying && !drone.lost && !drone.fault);
